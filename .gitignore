@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Electron
+dist/
+*.exe
+*.msi
+
+# User requested ignores
+supabase/
+DESKTOP_BUILD.md
+INSTALADOR_PRONTO.md
