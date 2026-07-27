@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
-import { Plus, Trash2, Calendar, Check, X, Sparkles, Heart, Zap, ShoppingBag, Eye } from 'lucide-react';
+import { Plus, Trash2, Calendar, Check, X, Sparkles, Heart, Zap, ShoppingBag, Eye, Image as ImageIcon } from 'lucide-react';
+import { BannerCardPreview } from '@/components/carousel/BannerCardPreview';
 
 interface HeroSlide {
     id?: number;
@@ -26,6 +28,7 @@ interface HeroSlide {
 }
 
 export default function CarouselManagementPage() {
+    const router = useRouter();
     const [slides, setSlides] = useState<HeroSlide[]>([]);
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
@@ -143,19 +146,7 @@ export default function CarouselManagementPage() {
                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '1.5rem' }}>
                     <Button
                         variant="accent"
-                        onClick={() => {
-                            setEditingSlide({
-                                theme: 'brand-dark',
-                                title: '',
-                                subtitle: '',
-                                description: '',
-                                icon_name: 'Sparkles',
-                                coupons: [],
-                                is_active: true,
-                                display_order: slides.length + 1
-                            });
-                            setShowModal(true);
-                        }}
+                        onClick={() => router.push('/carousel/editor')}
                     >
                         <Plus size={18} /> Criar Novo Banner
                     </Button>
@@ -174,14 +165,24 @@ export default function CarouselManagementPage() {
                                     backgroundColor: 'var(--card-bg)',
                                     border: '1px solid var(--border)',
                                     borderRadius: '12px',
-                                    padding: '1.25rem',
                                     display: 'flex',
                                     flexDirection: 'column',
                                     justifyContent: 'space-between',
-                                    boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
+                                    overflow: 'hidden'
                                 }}>
-                                    <div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                                    {/* Top Banner Image / Visual Preview */}
+                                    <BannerCardPreview
+                                        theme={slide.theme}
+                                        title={slide.title}
+                                        subtitle={slide.subtitle}
+                                        description={slide.description}
+                                        iconName={slide.icon_name}
+                                        imageUrl={slide.image_url}
+                                        coupons={slide.coupons}
+                                    />
+
+                                    <div style={{ padding: '1.25rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                                             <span style={{
                                                 fontSize: '0.75rem',
                                                 padding: '0.2rem 0.5rem',
@@ -219,9 +220,9 @@ export default function CarouselManagementPage() {
                                             </div>
                                         </div>
 
-                                        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{slide.subtitle}</p>
-                                        <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.5rem' }}>{slide.title}</h3>
-                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>{slide.description}</p>
+                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                                            {slide.description}
+                                        </p>
 
                                         {isScheduled && (
                                             <div style={{ fontSize: '0.75rem', backgroundColor: 'rgba(234,179,8,0.15)', color: '#ca8a04', padding: '0.5rem', borderRadius: '6px', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -235,28 +236,15 @@ export default function CarouselManagementPage() {
                                             </div>
                                         ) : null}
 
-                                        {slide.coupons && slide.coupons.length > 0 && (
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                                                {slide.coupons.map((c, i) => (
-                                                    <span key={i} style={{ fontSize: '0.7rem', backgroundColor: 'rgba(255, 255, 255, 0.05)', padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border)' }}>
-                                                        🏷️ {c.code}: <b>{c.val}</b>
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                setEditingSlide(slide);
-                                                setShowModal(true);
-                                            }}
-                                        >
-                                            Editar Banner
-                                        </Button>
+                                        <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => router.push(`/carousel/editor?id=${slide.id}`)}
+                                            >
+                                                Editar Banner
+                                            </Button>
+                                        </div>
                                     </div>
                                 </div>
                             );
@@ -307,6 +295,14 @@ export default function CarouselManagementPage() {
                                     type="text"
                                     value={editingSlide.subtitle || ''}
                                     onChange={e => setEditingSlide({ ...editingSlide, subtitle: e.target.value })}
+                                />
+
+                                <Input
+                                    label="URL da Imagem do Banner"
+                                    type="url"
+                                    placeholder="https://exemplo.com/imagem-banner.jpg"
+                                    value={editingSlide.image_url || ''}
+                                    onChange={e => setEditingSlide({ ...editingSlide, image_url: e.target.value })}
                                 />
 
                                 <div>

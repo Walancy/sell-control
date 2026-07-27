@@ -103,6 +103,7 @@ export const orderService = {
             delete (fallbackOrder as any).amount_paid;
             delete (fallbackOrder as any).installments_paid;
             delete (fallbackOrder as any).next_due_date;
+            delete (fallbackOrder as any).channel;
 
             const fallbackResult = await supabase
                 .from('orders')

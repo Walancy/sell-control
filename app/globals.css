@@ -1643,3 +1643,75 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .modal-content-animate-out {
   animation: modalContentScaleOut 0.18s cubic-bezier(0.7, 0, 0.84, 0) forwards;
 }
+
+/* Custom Range Sliders: Linha cinza e bolinha laranja */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  outline: none;
+  margin: 6px 0;
+  transition: background 0.2s ease;
+}
+
+[data-theme='light'] input[type='range'] {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  border: none;
+}
+
+[data-theme='light'] input[type='range']::-webkit-slider-runnable-track {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f97316;
+  cursor: pointer;
+  margin-top: -5px;
+  border: none;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.25);
+  background: #ff6b00;
+}
+
+input[type='range']::-moz-range-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  border: none;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f97316;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type='range']::-moz-range-thumb:hover {
+  transform: scale(1.25);
+  background: #ff6b00;
+}

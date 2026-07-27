@@ -148,6 +148,7 @@ export default function NewCustomerOrderClientPage() {
     const [selectedItems, setSelectedItems] = useState<{ product: Product, quantity: number }[]>([]);
     const [paymentMethod, setPaymentMethod] = useState('Cartão de Crédito');
     const [paymentStatus, setPaymentStatus] = useState('Pendente');
+    const [channel, setChannel] = useState<'Física' | 'E-commerce'>('Física');
     const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
     const [installments, setInstallments] = useState(1);
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
@@ -348,6 +349,7 @@ export default function NewCustomerOrderClientPage() {
                 status: 'Entregue', // Default to 'Entregue' for physical sales
                 payment_method: paymentMethod,
                 payment_status: paymentStatus,
+                channel: channel,
                 subtotal: subtotal,
                 total: total,
                 installments: installments,

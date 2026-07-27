@@ -1357,6 +1357,10 @@ function NewProductContent() {
     );
 }
 
+const STATE_ICMS_RATES: Record<string, number> = {
+    PR: 19, SP: 18, RJ: 20, MG: 18, RS: 17, SC: 17, BA: 19, PE: 20.5, CE: 20, GO: 19
+};
+
 export default function NewProductPage() {
     return (
         <AppLayout>

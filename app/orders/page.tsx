@@ -36,6 +36,8 @@ import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { Modal } from '@/components/ui/Modal';
 import { supabase } from '@/lib/supabase';
+import { OrderChannelBadge } from '@/components/orders/OrderChannelBadge';
+import { OrderChannelFilter, ChannelFilterValue } from '@/components/orders/OrderChannelFilter';
 
 type SortConfig = {
     key: string;
@@ -52,6 +54,7 @@ export default function OrdersPage() {
     const [statusFilter, setStatusFilter] = useState('Todos');
     const [paymentStatusFilter, setPaymentStatusFilter] = useState('Todos');
     const [paymentMethodFilter, setPaymentMethodFilter] = useState('Todos');
+    const [channelFilter, setChannelFilter] = useState<ChannelFilterValue>('Todos');
     const [activeTab, setActiveTab] = useState<'pedidos' | 'recebimentos'>('pedidos');
     const [payments, setPayments] = useState<CustomerPayment[]>([]);
 
@@ -341,7 +344,8 @@ export default function OrdersPage() {
             const matchesStatus = statusFilter === 'Todos' || order.status === statusFilter;
             const matchesPaymentStatus = paymentStatusFilter === 'Todos' || order.payment_status === paymentStatusFilter;
             const matchesPaymentMethod = paymentMethodFilter === 'Todos' || order.payment_method === paymentMethodFilter;
-            return matchesSearch && matchesStatus && matchesPaymentStatus && matchesPaymentMethod;
+            const matchesChannel = channelFilter === 'Todos' || (order.channel || 'Física') === channelFilter;
+            return matchesSearch && matchesStatus && matchesPaymentStatus && matchesPaymentMethod && matchesChannel;
         });
 
         if (sortConfig.key) {
@@ -352,6 +356,14 @@ export default function OrdersPage() {
                     return sortConfig.direction === 'asc'
                         ? customerA.localeCompare(customerB)
                         : customerB.localeCompare(customerA);
+                }
+
+                if (sortConfig.key === 'channel') {
+                    const channelA = a.channel || 'Física';
+                    const channelB = b.channel || 'Física';
+                    return sortConfig.direction === 'asc'
+                        ? channelA.localeCompare(channelB)
+                        : channelB.localeCompare(channelA);
                 }
 
                 const aValue = a[sortConfig.key as keyof Order] ?? '';
@@ -366,7 +378,7 @@ export default function OrdersPage() {
         }
 
         return result;
-    }, [orders, searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, sortConfig]);
+    }, [orders, searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, channelFilter, sortConfig]);
 
     const filteredCustomers = useMemo(() => {
         return customers.filter(customer =>
@@ -529,16 +541,24 @@ export default function OrdersPage() {
                         />
                     </div>
 
-                    {/* Center: Search Field */}
-                    <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
-                        <Search className="search-icon" size={20} />
-                        <input
-                            type="text"
-                            placeholder="Buscar vendas por código ou cliente..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="search-input-field"
-                        />
+                    {/* Center: Search Field + Channel Filter */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
+                        <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                            <Search className="search-icon" size={20} />
+                            <input
+                                type="text"
+                                placeholder="Buscar vendas por código ou cliente..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="search-input-field"
+                            />
+                        </div>
+                        {activeTab === 'pedidos' && (
+                            <OrderChannelFilter
+                                value={channelFilter}
+                                onChange={setChannelFilter}
+                            />
+                        )}
                     </div>
 
                     {/* Right: Actions Dropdown + New Order Button */}
@@ -685,6 +705,12 @@ export default function OrdersPage() {
                                                 {renderSortIcon('date')}
                                             </div>
                                         </th>
+                                        <th onClick={() => handleSort('channel')} style={{ cursor: 'pointer' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                CANAL
+                                                {renderSortIcon('channel')}
+                                            </div>
+                                        </th>
                                         <th onClick={() => handleSort('payment_method')} style={{ cursor: 'pointer' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                 FORMA PAGTO
@@ -754,6 +780,9 @@ export default function OrdersPage() {
                                                     </div>
                                                 </td>
                                                 <td><span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{new Date(order.date).toLocaleDateString('pt-BR')}</span></td>
+                                                <td>
+                                                    <OrderChannelBadge channel={order.channel || 'Física'} />
+                                                </td>
                                                 <td>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
                                                         <CreditCard size={14} color="var(--text-muted)" /> {order.payment_method}

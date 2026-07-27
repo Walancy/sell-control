@@ -116,7 +116,7 @@ export default function NewBrandPage() {
     return (
         <AppLayout>
             <div className="product-details-page" style={{ padding: '1.25rem 1.75rem' }}>
-                <ToastContainer toasts={toasts} onRemove={removeToast} />
+                <ToastContainer toasts={toasts} onClose={removeToast} />
 
                 {/* Top Brand Summary Card (Igual Novo Produto) */}
                 <div style={{

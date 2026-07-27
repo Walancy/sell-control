@@ -84,6 +84,7 @@ export interface Order {
     status: string;
     payment_method: string;
     payment_status: string;
+    channel?: 'Física' | 'E-commerce';
     subtotal: number;
     total: number;
     installments: number;

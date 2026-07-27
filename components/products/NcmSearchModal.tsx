@@ -72,7 +72,7 @@ export const NcmSearchModal: React.FC<NcmSearchModalProps> = ({
                     padding: '1.25rem 1.5rem',
                     borderBottom: '1px solid var(--border, rgba(255, 255, 255, 0.08))',
                     display: 'flex',
-                    justify: 'space-between',
+                    justifyContent: 'space-between',
                     alignItems: 'center'
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
