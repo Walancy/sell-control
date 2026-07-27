@@ -33,6 +33,8 @@ import { paymentService } from '@/lib/services/paymentService';
 import { Expense, Order, CustomerPayment } from '@/lib/types';
 import { Modal } from '@/components/ui/Modal';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
+import { Input } from '@/components/ui/Input';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Switch } from '@/components/ui/Switch';
@@ -1038,7 +1040,13 @@ export default function ExpensesPage() {
                                         </span>
                                     </td>
                                     <td onClick={(e) => e.stopPropagation()}>
-                                        <div className="actions-cell">
+                                        <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.65rem' }}>
+                                            <div title={expense.status === 'Pago' ? 'Marcar como Pendente' : 'Marcar como Pago'}>
+                                                <Switch
+                                                    checked={expense.status === 'Pago'}
+                                                    onChange={(checked) => handleToggleInstallmentStatus(expense, checked ? 'Pago' : 'Pendente')}
+                                                />
+                                            </div>
                                             <button
                                                 className="icon-btn"
                                                 title="Mais opções"
@@ -1178,45 +1186,32 @@ export default function ExpensesPage() {
                     title={editingExpense ? "Editar Despesa" : "Nova Despesa"}
                 >
                     <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <div>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Descrição</label>
-                            <input
-                                type="text"
-                                required
-                                className="search-input-field"
-                                style={{ border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--background)' }}
-                                value={formData.description}
-                                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                            />
-                        </div>
+                        <Input
+                            label="Descrição"
+                            type="text"
+                            required
+                            value={formData.description}
+                            onChange={e => setFormData({ ...formData, description: e.target.value })}
+                        />
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Valor (R$)</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    required
-                                    className="search-input-field"
-                                    style={{ border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--background)' }}
-                                    value={formData.amount || ''}
-                                    onChange={e => {
-                                        const val = parseFloat(e.target.value);
-                                        setFormData({ ...formData, amount: isNaN(val) ? 0 : val });
-                                    }}
-                                />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Data</label>
-                                <input
-                                    type="date"
-                                    required
-                                    className="search-input-field"
-                                    style={{ border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--background)' }}
-                                    value={formData.date}
-                                    onChange={e => setFormData({ ...formData, date: e.target.value })}
-                                />
-                            </div>
+                            <Input
+                                label="Valor (R$)"
+                                type="number"
+                                step="0.01"
+                                required
+                                value={formData.amount || ''}
+                                onChange={e => {
+                                    const val = parseFloat(e.target.value);
+                                    setFormData({ ...formData, amount: isNaN(val) ? 0 : val });
+                                }}
+                            />
+                            <DatePicker
+                                label="Data"
+                                required
+                                value={formData.date}
+                                onChange={e => setFormData({ ...formData, date: e.target.value })}
+                            />
                             <div>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Status</label>
                                 <CustomDropdown
@@ -1282,22 +1277,18 @@ export default function ExpensesPage() {
 
                         {isInstallment && (
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Número de Parcelas</label>
-                                    <input
-                                        type="number"
-                                        min="2"
-                                        max="120"
-                                        required
-                                        className="search-input-field"
-                                        style={{ border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--background)' }}
-                                        value={installmentsCount || ''}
-                                        onChange={e => {
-                                            const val = parseInt(e.target.value);
-                                            setInstallmentsCount(isNaN(val) ? 0 : val);
-                                        }}
-                                    />
-                                </div>
+                                <Input
+                                    label="Número de Parcelas"
+                                    type="number"
+                                    min="2"
+                                    max="120"
+                                    required
+                                    value={installmentsCount || ''}
+                                    onChange={e => {
+                                        const val = parseInt(e.target.value);
+                                        setInstallmentsCount(isNaN(val) ? 0 : val);
+                                    }}
+                                />
                                 <div>
                                     <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', color: 'var(--text-muted)' }}>Frequência</label>
                                     <CustomDropdown
