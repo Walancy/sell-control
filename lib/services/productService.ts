@@ -24,11 +24,38 @@ export const productService = {
             originalPrice: item.original_price,
             minStock: item.min_stock,
             sales30d: item.sales_30d,
-            kitItems: item.kit_items
+            kitItems: item.kit_items,
+            lineType: item.line_type || 'Profissional',
+            showInEcommerce: item.show_in_ecommerce ?? true
         })) as Product[];
 
         cache.set('products-all', products);
         return products;
+    },
+
+    async getLastUnit() {
+        if (typeof window !== 'undefined') {
+            const cachedLastUnit = localStorage.getItem('sell_control_last_created_unit');
+            if (cachedLastUnit) return cachedLastUnit;
+        }
+
+        try {
+            const { data, error } = await supabase
+                .from('products')
+                .select('unit')
+                .order('created_at', { ascending: false })
+                .limit(1);
+
+            if (!error && data && data.length > 0 && data[0].unit) {
+                if (typeof window !== 'undefined') {
+                    localStorage.setItem('sell_control_last_created_unit', data[0].unit);
+                }
+                return data[0].unit;
+            }
+        } catch (e) {
+            console.error('Error fetching last unit:', e);
+        }
+        return 'ML';
     },
 
     async getById(id: string) {
@@ -46,7 +73,9 @@ export const productService = {
             originalPrice: data.original_price,
             minStock: data.min_stock,
             sales30d: data.sales_30d,
-            kitItems: data.kit_items
+            kitItems: data.kit_items,
+            lineType: data.line_type || 'Profissional',
+            showInEcommerce: data.show_in_ecommerce ?? true
         } as Product;
     },
 
@@ -65,7 +94,9 @@ export const productService = {
             originalPrice: item.original_price,
             minStock: item.min_stock,
             sales30d: item.sales_30d,
-            kitItems: item.kit_items
+            kitItems: item.kit_items,
+            lineType: item.line_type || 'Profissional',
+            showInEcommerce: item.show_in_ecommerce ?? true
         })) as Product[];
     },
 
@@ -82,7 +113,9 @@ export const productService = {
             image: product.image,
             stock: product.stock,
             status: product.status,
-            active: product.active
+            active: product.active,
+            line_type: product.lineType || 'Profissional',
+            show_in_ecommerce: product.showInEcommerce ?? true
         };
 
         // Adicionar campos opcionais apenas se existirem
@@ -93,6 +126,7 @@ export const productService = {
         if (product.ncm) dbProduct.ncm = product.ncm;
         if (product.cfop) dbProduct.cfop = product.cfop;
         if (product.unit) dbProduct.unit = product.unit;
+        if (product.weight !== undefined) dbProduct.weight = product.weight;
         if (product.coloration) dbProduct.coloration = product.coloration;
         if (product.kitItems) dbProduct.kit_items = product.kitItems;
 
@@ -112,7 +146,9 @@ export const productService = {
             originalPrice: data.original_price,
             minStock: data.min_stock,
             sales30d: data.sales_30d,
-            kitItems: data.kit_items
+            kitItems: data.kit_items,
+            lineType: data.line_type || 'Profissional',
+            showInEcommerce: data.show_in_ecommerce ?? true
         } as Product;
     },
 
@@ -136,8 +172,11 @@ export const productService = {
         if (product.ncm !== undefined) dbProduct.ncm = product.ncm;
         if (product.cfop !== undefined) dbProduct.cfop = product.cfop;
         if (product.unit !== undefined) dbProduct.unit = product.unit;
+        if (product.weight !== undefined) dbProduct.weight = product.weight;
         if (product.coloration !== undefined) dbProduct.coloration = product.coloration;
         if (product.kitItems !== undefined) dbProduct.kit_items = product.kitItems;
+        if (product.lineType !== undefined) dbProduct.line_type = product.lineType;
+        if (product.showInEcommerce !== undefined) dbProduct.show_in_ecommerce = product.showInEcommerce;
 
         // Mapear campos camelCase para snake_case
         if (product.costPrice !== undefined) dbProduct.cost_price = product.costPrice;
@@ -163,7 +202,9 @@ export const productService = {
             originalPrice: data.original_price,
             minStock: data.min_stock,
             sales30d: data.sales_30d,
-            kitItems: data.kit_items
+            kitItems: data.kit_items,
+            lineType: data.line_type || 'Profissional',
+            showInEcommerce: data.show_in_ecommerce ?? true
         } as Product;
     },
 

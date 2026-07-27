@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useParams } from 'next/navigation';
 import {
     ChevronLeft,
@@ -22,11 +23,19 @@ import {
     ArrowUpDown,
     ArrowUp,
     ArrowDown,
-    Calendar
+    Calendar,
+    User,
+    ArrowLeft,
+    Zap,
+    Banknote,
+    ChevronRight,
+    Check,
+    SlidersHorizontal
 } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { initialProducts } from '@/lib/data';
-import { Product, Customer } from '@/lib/types';
+import { Product, Customer, Brand } from '@/lib/types';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { customerService } from '@/lib/services/customerService';
@@ -37,7 +46,7 @@ import { orderService } from '@/lib/services/orderService';
 type SaleTab = 'products' | 'payment' | 'review';
 
 type SortConfig = {
-    key: keyof Product | '';
+    key: string;
     direction: 'asc' | 'desc';
 };
 
@@ -48,10 +57,19 @@ export default function NewCustomerOrderClientPage() {
 
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [products, setProducts] = useState<Product[]>([]);
-    const [brands, setBrands] = useState<{ id: string, name: string }[]>([]);
+    const [brands, setBrands] = useState<Brand[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
+    const [mounted, setMounted] = useState(false);
+
+    // Tab refs for animated orange indicator
+    const productsTabRef = useRef<HTMLButtonElement>(null);
+    const paymentTabRef = useRef<HTMLButtonElement>(null);
+    const reviewTabRef = useRef<HTMLButtonElement>(null);
+    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
     useEffect(() => {
+        setMounted(true);
         async function loadData() {
             try {
                 const [customerData, productsData, brandsData] = await Promise.all([
@@ -62,6 +80,15 @@ export default function NewCustomerOrderClientPage() {
                 setCustomer(customerData);
                 setProducts(productsData);
                 setBrands(brandsData);
+
+                if (customerData) {
+                    window.dispatchEvent(new CustomEvent('set-header-title', {
+                        detail: {
+                            title: `Nova Venda - ${customerData.name}`,
+                            logo: customerData.avatar || undefined
+                        }
+                    }));
+                }
             } catch (error) {
                 console.error('Error loading data:', error);
             } finally {
@@ -72,6 +99,50 @@ export default function NewCustomerOrderClientPage() {
     }, [customerId]);
 
     const [activeTab, setActiveTab] = useState<SaleTab>('products');
+    const [isPaymentPopoverOpen, setIsPaymentPopoverOpen] = useState(false);
+    const paymentPopoverRef = useRef<HTMLDivElement>(null);
+    const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (paymentPopoverRef.current && !paymentPopoverRef.current.contains(event.target as Node)) {
+                setIsPaymentPopoverOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const getPaymentMethodIcon = (method: string) => {
+        switch (method) {
+            case 'Cartão de Crédito':
+            case 'Cartão de Débito':
+                return <CreditCard size={18} />;
+            case 'Pix':
+                return <Zap size={18} />;
+            case 'Boleto Bancário':
+                return <FileText size={18} />;
+            case 'Dinheiro':
+                return <Banknote size={18} />;
+            case 'Crediário':
+                return <Calendar size={18} />;
+            default:
+                return <DollarSign size={18} />;
+        }
+    };
+
+    useEffect(() => {
+        let targetBtn = productsTabRef.current;
+        if (activeTab === 'payment') targetBtn = paymentTabRef.current;
+        if (activeTab === 'review') targetBtn = reviewTabRef.current;
+
+        if (targetBtn) {
+            setIndicatorStyle({
+                left: targetBtn.offsetLeft,
+                width: targetBtn.offsetWidth
+            });
+        }
+    }, [activeTab]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedItems, setSelectedItems] = useState<{ product: Product, quantity: number }[]>([]);
     const [paymentMethod, setPaymentMethod] = useState('Cartão de Crédito');
@@ -307,71 +378,99 @@ export default function NewCustomerOrderClientPage() {
 
     return (
         <AppLayout>
-            <div className="animate-fade-in">
-                {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <button onClick={() => router.back()} className="btn-icon" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border)', borderRadius: '10px', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                            <ChevronLeft size={20} />
-                        </button>
-                        <div>
-                            <h1 className="page-title-main">Nova Venda</h1>
-                            <p className="page-subtitle">Registrar novo pedido para {customer.name}</p>
-                        </div>
+            <div className="product-details-page" style={{ padding: '1.25rem 1.75rem' }}>
+                {errorMsg && (
+                    <div style={{ padding: '0.85rem 1.25rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', borderRadius: '10px', color: '#ef4444', marginBottom: '1.25rem', fontSize: '13px' }}>
+                        {errorMsg}
                     </div>
-                    {errorMsg && (
-                        <div style={{ padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', borderRadius: '8px', color: '#ef4444', marginBottom: '1rem' }}>
-                            {errorMsg}
-                        </div>
-                    )}
-                    <div style={{ display: 'flex', gap: '0.75rem' }}>
-                        <button className="btn-action-outline" onClick={() => router.back()}>Cancelar</button>
-                        {activeTab !== 'review' ? (
-                            <button
-                                className="btn-add-product"
-                                onClick={() => setActiveTab(activeTab === 'products' ? 'payment' : 'review')}
-                                disabled={activeTab === 'products' && selectedItems.length === 0}
-                            >
-                                Próximo Passo <ArrowRight size={18} />
-                            </button>
-                        ) : (
-                            <button
-                                className="btn-add-product"
-                                onClick={handleFinishSale}
-                                disabled={isSaving}
-                            >
-                                {isSaving ? 'Registrando...' : <><CheckCircle2 size={18} /> Finalizar Venda</>}
-                            </button>
-                        )}
-                    </div>
-                </div>
+                )}
 
-                {/* Tabs Navigation */}
-                <div style={{ display: 'flex', gap: '2rem', borderBottom: '1px solid var(--border)', marginBottom: '2rem' }}>
-                    {tabs.map(tab => (
+                {/* Tabs Bar with Animated Orange Indicator */}
+                <div style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: '1.75rem',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                    paddingBottom: '6px'
+                }}>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id as SaleTab)}
-                            disabled={tab.id === 'review' && selectedItems.length === 0}
+                            ref={productsTabRef}
+                            onClick={() => setActiveTab('products')}
                             style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                padding: '1rem 0',
                                 background: 'none',
                                 border: 'none',
-                                borderBottom: activeTab === tab.id ? '2px solid var(--accent-blue)' : '2px solid transparent',
-                                color: activeTab === tab.id ? 'var(--accent-blue)' : 'var(--text-muted)',
-                                fontWeight: 600,
-                                fontSize: '14px',
+                                padding: '0.6rem 1rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'products' ? 500 : 400,
+                                color: activeTab === 'products' ? '#ffffff' : 'var(--text-muted)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s ease',
-                                opacity: (tab.id === 'review' && selectedItems.length === 0) ? 0.5 : 1
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'color 0.2s'
                             }}
                         >
-                            {tab.icon} {tab.label}
+                            <Package size={16} /> 1. Seleção de Produtos
                         </button>
-                    ))}
+
+                        <button
+                            ref={paymentTabRef}
+                            onClick={() => setActiveTab('payment')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.6rem 1rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'payment' ? 500 : 400,
+                                color: activeTab === 'payment' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            <CreditCard size={16} /> 2. Pagamento e Status
+                        </button>
+
+                        <button
+                            ref={reviewTabRef}
+                            onClick={() => setActiveTab('review')}
+                            disabled={selectedItems.length === 0}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.6rem 1rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'review' ? 500 : 400,
+                                color: activeTab === 'review' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: selectedItems.length === 0 ? 'not-allowed' : 'pointer',
+                                opacity: selectedItems.length === 0 ? 0.5 : 1,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            <FileText size={16} /> 3. Revisão Final
+                        </button>
+
+                        {/* Sliding Orange Indicator */}
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: '-6px',
+                                left: `${indicatorStyle.left}px`,
+                                width: `${indicatorStyle.width}px`,
+                                height: '2px',
+                                backgroundColor: '#f97316',
+                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '2rem' }}>
@@ -379,58 +478,50 @@ export default function NewCustomerOrderClientPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                         {activeTab === 'products' && (
                             <div className="product-list-container" style={{ padding: 0, background: 'transparent' }}>
-                                {/* Filters Section - Matching ProductList.tsx */}
-                                <div className="filters-container" style={{ marginBottom: '1.5rem', background: 'var(--card-bg)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border)' }}>
-                                    <div className="search-wrapper">
-                                        <Search size={18} className="search-icon" />
+                                {/* Filters Section - Search + Filtrar Button */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem', width: '100%' }}>
+                                    <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                                        <Search className="search-icon" size={18} />
                                         <input
                                             type="text"
-                                            placeholder="Buscar produtos..."
+                                            placeholder="Buscar produtos por nome ou SKU..."
                                             className="search-input-field"
                                             value={searchTerm}
                                             onChange={(e) => setSearchTerm(e.target.value)}
                                         />
                                     </div>
 
-                                    <div className="filter-divider" />
-
-                                    <div className="filter-item" style={{ minWidth: '140px' }}>
-                                        <CustomDropdown
-                                            label="Marca"
-                                            value={selectedBrand}
-                                            onChange={setSelectedBrand}
-                                            options={[
-                                                { label: 'Todas', value: 'Todas' },
-                                                ...brands.map(b => ({ label: b.name, value: b.name }))
-                                            ]}
-                                        />
-                                    </div>
-
-                                    <div className="filter-item" style={{ minWidth: '140px' }}>
-                                        <CustomDropdown
-                                            label="Categoria"
-                                            value={selectedCategory}
-                                            onChange={setSelectedCategory}
-                                            options={[
-                                                { label: 'Todas', value: 'Todas' },
-                                                ...Array.from(new Set(products.map(p => p.category))).map(c => ({ label: c, value: c }))
-                                            ]}
-                                        />
-                                    </div>
-
-                                    <div className="filter-item" style={{ minWidth: '140px' }}>
-                                        <CustomDropdown
-                                            label="Status"
-                                            value={selectedStatus}
-                                            onChange={setSelectedStatus}
-                                            options={[
-                                                { label: 'Todas', value: 'Todas' },
-                                                { label: 'Disponível', value: 'Disponível' },
-                                                { label: 'Esgotado', value: 'Esgotado' },
-                                                { label: 'Baixo estoque', value: 'Baixo estoque' }
-                                            ]}
-                                        />
-                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn-action-outline"
+                                        onClick={() => setIsFilterModalOpen(true)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            height: '42px',
+                                            padding: '0 1.1rem',
+                                            fontSize: '13.5px',
+                                            borderRadius: '10px',
+                                            flexShrink: 0
+                                        }}
+                                    >
+                                        <SlidersHorizontal size={16} color="#f97316" />
+                                        <span>Filtrar</span>
+                                        {((selectedBrand !== 'Todas' ? 1 : 0) + (selectedCategory !== 'Todas' ? 1 : 0) + (selectedStatus !== 'Todas' ? 1 : 0)) > 0 && (
+                                            <span style={{
+                                                backgroundColor: '#f97316',
+                                                color: '#ffffff',
+                                                fontSize: '11px',
+                                                fontWeight: 700,
+                                                borderRadius: '10px',
+                                                padding: '2px 7px',
+                                                marginLeft: '2px'
+                                            }}>
+                                                {(selectedBrand !== 'Todas' ? 1 : 0) + (selectedCategory !== 'Todas' ? 1 : 0) + (selectedStatus !== 'Todas' ? 1 : 0)}
+                                            </span>
+                                        )}
+                                    </button>
                                 </div>
 
                                 {/* Table Section - Matching ProductList.tsx */}
@@ -566,46 +657,129 @@ export default function NewCustomerOrderClientPage() {
 
                         {activeTab === 'payment' && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                <div className="card">
-                                    <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                        <CreditCard size={20} color="var(--accent-blue)" /> Configurações de Pagamento
-                                    </h3>
+                                <div>
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3rem' }}>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase' }}>Forma de Pagamento</label>
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                                                    {['Cartão de Crédito', 'Cartão de Débito', 'Pix', 'Boleto Bancário', 'Dinheiro', 'Crediário'].map(method => (
-                                                        <button
-                                                            key={method}
-                                                            onClick={() => {
-                                                                setPaymentMethod(method);
-                                                                if (['Pix', 'Dinheiro', 'Cartão de Débito'].includes(method)) {
-                                                                    setInstallments(1);
-                                                                }
-                                                            }}
-                                                            style={{
-                                                                padding: '0.875rem',
-                                                                borderRadius: '12px',
-                                                                border: '1px solid',
-                                                                borderColor: paymentMethod === method ? 'var(--accent-blue)' : 'var(--border)',
-                                                                background: paymentMethod === method ? 'rgba(59, 130, 246, 0.05)' : 'rgba(255,255,255,0.02)',
-                                                                color: paymentMethod === method ? 'var(--accent-blue)' : 'var(--text-secondary)',
-                                                                fontSize: '13px',
-                                                                fontWeight: 600,
-                                                                cursor: 'pointer',
-                                                                textAlign: 'left',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '10px',
-                                                                transition: 'all 0.2s ease'
-                                                            }}
-                                                        >
-                                                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: paymentMethod === method ? 'var(--accent-blue)' : 'var(--border)' }} />
-                                                            {method}
-                                                        </button>
-                                                    ))}
+                                            <div ref={paymentPopoverRef} style={{ position: 'relative' }}>
+                                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                    Forma de Pagamento
+                                                </label>
+                                                <div
+                                                    onClick={() => setIsPaymentPopoverOpen(!isPaymentPopoverOpen)}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        padding: '0.75rem 1rem',
+                                                        borderRadius: '12px',
+                                                        border: '1px solid',
+                                                        borderColor: isPaymentPopoverOpen ? '#f97316' : 'rgba(255, 255, 255, 0.1)',
+                                                        background: 'rgba(255, 255, 255, 0.03)',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        if (!isPaymentPopoverOpen) e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        if (!isPaymentPopoverOpen) e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                                                    }}
+                                                >
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(249, 115, 22, 0.1)', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                            {getPaymentMethodIcon(paymentMethod)}
+                                                        </div>
+                                                        <div>
+                                                            <p style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)' }}>{paymentMethod}</p>
+                                                            <p style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Clique para alterar a opção</p>
+                                                        </div>
+                                                    </div>
+                                                    <ChevronRight size={18} color="var(--text-muted)" style={{ transform: isPaymentPopoverOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
                                                 </div>
+
+                                                {/* Popover Options Menu */}
+                                                {isPaymentPopoverOpen && (
+                                                    <div
+                                                        className="animate-fade-in"
+                                                        style={{
+                                                            position: 'absolute',
+                                                            top: 'calc(100% + 6px)',
+                                                            left: 0,
+                                                            width: '100%',
+                                                            backgroundColor: '#18181b',
+                                                            border: '1px solid rgba(255, 255, 255, 0.12)',
+                                                            borderRadius: '14px',
+                                                            padding: '6px',
+                                                            boxShadow: '0 20px 40px -10px rgba(0,0,0,0.6)',
+                                                            zIndex: 50,
+                                                            display: 'flex',
+                                                            flexDirection: 'column',
+                                                            gap: '4px'
+                                                        }}
+                                                    >
+                                                        {[
+                                                            { label: 'Cartão de Crédito', value: 'Cartão de Crédito', icon: <CreditCard size={18} />, description: 'À vista ou parcelado' },
+                                                            { label: 'Cartão de Débito', value: 'Cartão de Débito', icon: <CreditCard size={18} />, description: 'Pagamento à vista no cartão' },
+                                                            { label: 'Pix', value: 'Pix', icon: <Zap size={18} />, description: 'Pagamento instantâneo' },
+                                                            { label: 'Boleto Bancário', value: 'Boleto Bancário', icon: <FileText size={18} />, description: 'Faturamento via boleto' },
+                                                            { label: 'Dinheiro', value: 'Dinheiro', icon: <Banknote size={18} />, description: 'Pagamento em espécie' },
+                                                            { label: 'Crediário', value: 'Crediário', icon: <Calendar size={18} />, description: 'Crediário próprio da loja' },
+                                                        ].map(option => {
+                                                            const isSelected = paymentMethod === option.value;
+                                                            return (
+                                                                <div
+                                                                    key={option.value}
+                                                                    onClick={() => {
+                                                                        setPaymentMethod(option.value);
+                                                                        if (['Pix', 'Dinheiro', 'Cartão de Débito'].includes(option.value)) {
+                                                                            setInstallments(1);
+                                                                        }
+                                                                        setIsPaymentPopoverOpen(false);
+                                                                    }}
+                                                                    style={{
+                                                                        padding: '8px 10px',
+                                                                        borderRadius: '10px',
+                                                                        background: isSelected ? 'rgba(249, 115, 22, 0.1)' : 'transparent',
+                                                                        cursor: 'pointer',
+                                                                        display: 'flex',
+                                                                        alignItems: 'center',
+                                                                        justifyContent: 'space-between',
+                                                                        transition: 'all 0.15s ease'
+                                                                    }}
+                                                                    onMouseEnter={(e) => {
+                                                                        if (!isSelected) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
+                                                                    }}
+                                                                    onMouseLeave={(e) => {
+                                                                        if (!isSelected) e.currentTarget.style.background = 'transparent';
+                                                                    }}
+                                                                >
+                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                                        <div style={{
+                                                                            width: '32px',
+                                                                            height: '32px',
+                                                                            borderRadius: '8px',
+                                                                            background: isSelected ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                                                                            color: isSelected ? '#f97316' : 'var(--text-secondary)',
+                                                                            display: 'flex',
+                                                                            alignItems: 'center',
+                                                                            justifyContent: 'center'
+                                                                        }}>
+                                                                            {option.icon}
+                                                                        </div>
+                                                                        <div>
+                                                                            <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{option.label}</p>
+                                                                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>{option.description}</p>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {isSelected && (
+                                                                        <Check size={16} color="#f97316" />
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <div>
@@ -971,6 +1145,174 @@ export default function NewCustomerOrderClientPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Modal de Filtros de Produtos */}
+            <Modal
+                isOpen={isFilterModalOpen}
+                onClose={() => setIsFilterModalOpen(false)}
+                title="Filtrar Produtos"
+                maxWidth="450px"
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', padding: '0.5rem 0' }}>
+                    <div>
+                        <CustomDropdown
+                            label="Marca"
+                            value={selectedBrand}
+                            onChange={setSelectedBrand}
+                            options={[
+                                { label: 'Todas as Marcas', value: 'Todas' },
+                                ...brands.map(b => ({ label: b.name, value: b.name, icon: b.logo || undefined }))
+                            ]}
+                        />
+                    </div>
+
+                    <div>
+                        <CustomDropdown
+                            label="Categoria"
+                            value={selectedCategory}
+                            onChange={setSelectedCategory}
+                            options={[
+                                { label: 'Todas as Categorias', value: 'Todas' },
+                                ...Array.from(new Set(products.map(p => p.category))).map(c => ({ label: c, value: c }))
+                            ]}
+                        />
+                    </div>
+
+                    <div>
+                        <CustomDropdown
+                            label="Status do Produto"
+                            value={selectedStatus}
+                            onChange={setSelectedStatus}
+                            options={[
+                                { label: 'Todos os Status', value: 'Todas' },
+                                { label: 'Disponível', value: 'Disponível' },
+                                { label: 'Esgotado', value: 'Esgotado' },
+                                { label: 'Baixo estoque', value: 'Baixo estoque' }
+                            ]}
+                        />
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSelectedBrand('Todas');
+                                setSelectedCategory('Todas');
+                                setSelectedStatus('Todas');
+                            }}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                color: 'var(--text-muted)',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textDecoration: 'underline'
+                            }}
+                        >
+                            Limpar filtros
+                        </button>
+
+                        <button
+                            type="button"
+                            className="btn-add-product"
+                            onClick={() => setIsFilterModalOpen(false)}
+                            style={{ height: '38px', padding: '0 1.25rem', fontSize: '13px' }}
+                        >
+                            Aplicar Filtros
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Fixed App Footer Bar */}
+            {mounted && typeof document !== 'undefined' && document.getElementById('app-footer-container') ? createPortal(
+                <>
+                    <button
+                        type="button"
+                        onClick={() => router.back()}
+                        style={{
+                            backgroundColor: 'transparent',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '10px',
+                            height: '40px',
+                            padding: '0 1.25rem',
+                            fontSize: '13px',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                        Cancelar
+                    </button>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                        {activeTab !== 'products' && (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab(activeTab === 'review' ? 'payment' : 'products')}
+                                style={{
+                                    backgroundColor: 'transparent',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                    borderRadius: '10px',
+                                    height: '40px',
+                                    padding: '0 1.25rem',
+                                    fontSize: '13px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.5rem'
+                                }}
+                            >
+                                <ArrowLeft size={16} /> Passo Anterior
+                            </button>
+                        )}
+
+                        {activeTab !== 'review' ? (
+                            <button
+                                type="button"
+                                className="btn-add-product"
+                                onClick={() => setActiveTab(activeTab === 'products' ? 'payment' : 'review')}
+                                disabled={activeTab === 'products' && selectedItems.length === 0}
+                                style={{
+                                    height: '40px',
+                                    padding: '0 1.5rem',
+                                    opacity: (activeTab === 'products' && selectedItems.length === 0) ? 0.5 : 1,
+                                    cursor: (activeTab === 'products' && selectedItems.length === 0) ? 'not-allowed' : 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.5rem'
+                                }}
+                            >
+                                Próximo Passo <ArrowRight size={16} />
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className="btn-add-product"
+                                onClick={handleFinishSale}
+                                disabled={isSaving}
+                                style={{
+                                    height: '40px',
+                                    padding: '0 1.5rem',
+                                    opacity: isSaving ? 0.6 : 1,
+                                    cursor: isSaving ? 'not-allowed' : 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.5rem'
+                                }}
+                            >
+                                <CheckCircle2 size={16} /> {isSaving ? 'Finalizando...' : 'Finalizar Venda'}
+                            </button>
+                        )}
+                    </div>
+                </>,
+                document.getElementById('app-footer-container')!
+            ) : null}
         </AppLayout>
     );
 }

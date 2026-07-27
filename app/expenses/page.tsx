@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import {
     Plus,
@@ -21,7 +22,10 @@ import {
     CheckSquare,
     Square,
     X,
-    Check
+    Check,
+    MoreVertical,
+    Zap,
+    ChevronDown
 } from 'lucide-react';
 import { expenseService } from '@/lib/services/expenseService';
 import { orderService } from '@/lib/services/orderService';
@@ -52,6 +56,63 @@ export default function ExpensesPage() {
     const [isInstallment, setIsInstallment] = useState(false);
     const [installmentsCount, setInstallmentsCount] = useState(2);
     const [installmentFrequency, setInstallmentFrequency] = useState<'Mensal' | 'Quinzenal'>('Mensal');
+
+    // Ref & Animation state for Toolbar Actions & Tabs
+    const [isActionsOpen, setIsActionsOpen] = useState(false);
+    const actionsRef = useRef<HTMLDivElement>(null);
+    const todosTabRef = useRef<HTMLButtonElement>(null);
+    const operacionalTabRef = useRef<HTMLButtonElement>(null);
+    const fixosTabRef = useRef<HTMLButtonElement>(null);
+    const pessoalTabRef = useRef<HTMLButtonElement>(null);
+    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
+    useEffect(() => {
+        let targetBtn = todosTabRef.current;
+        if (activeTab === 'Operacional') targetBtn = operacionalTabRef.current;
+        if (activeTab === 'Custos Fixos') targetBtn = fixosTabRef.current;
+        if (activeTab === 'Pessoal') targetBtn = pessoalTabRef.current;
+
+        if (targetBtn) {
+            setIndicatorStyle({
+                left: targetBtn.offsetLeft,
+                width: targetBtn.offsetWidth
+            });
+        }
+    }, [activeTab, expenses.length]);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (actionsRef.current && !actionsRef.current.contains(event.target as Node)) {
+                setIsActionsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    // Row Menu Portal State
+    const [rowMenu, setRowMenu] = useState<{ expense: any; top: number; left: number } | null>(null);
+
+    useEffect(() => {
+        if (!rowMenu) return;
+        const handleCloseMenu = () => setRowMenu(null);
+        window.addEventListener('click', handleCloseMenu);
+        window.addEventListener('scroll', handleCloseMenu, true);
+        return () => {
+            window.removeEventListener('click', handleCloseMenu);
+            window.removeEventListener('scroll', handleCloseMenu, true);
+        };
+    }, [rowMenu]);
+
+    const handleOpenRowMenu = (expense: any, e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect();
+        setRowMenu({
+            expense,
+            top: rect.bottom + 4,
+            left: Math.max(10, rect.right - 160)
+        });
+    };
 
     // Installments Modal State
     const [isInstallmentsModalOpen, setIsInstallmentsModalOpen] = useState(false);
@@ -573,13 +634,260 @@ export default function ExpensesPage() {
     return (
         <AppLayout>
             <div className="animate-fade-in">
-                {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+                {/* KPI Metric Strip */}
+                <div style={{
+                    backgroundColor: 'var(--card-bg)',
+                    borderRadius: '16px',
+                    padding: '1.1rem 1.5rem',
+                    marginBottom: '1.25rem',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(5, 1fr)',
+                    gap: '1.25rem',
+                    alignItems: 'center'
+                }}>
                     <div>
-                        <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '4px' }}>Gestão de Gastos</h1>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>Controle suas despesas e visualize seu prolabore</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>FATURAMENTO (MÊS)</span>
+                            <TrendingUp size={14} color="var(--accent-green)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
+                                R$ {monthlyRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '1rem' }}>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>RECEBIMENTOS (MÊS)</span>
+                            <DollarSign size={14} color="var(--accent-green)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--accent-green)' }}>
+                                R$ {monthlyReceived.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>A PAGAR (TOTAL)</span>
+                            <TrendingDown size={14} color="var(--accent-red)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--accent-red)' }}>
+                                R$ {monthlyExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div
+                        style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem', cursor: 'pointer' }}
+                        onClick={() => setIsRepurchaseModalOpen(true)}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>RECOMPRA PRODUTOS</span>
+                            <RefreshCw size={14} color="#f59e0b" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: availableForRecompra < monthlyCOGS ? 'var(--accent-red)' : '#f59e0b' }}>
+                                R$ {availableForRecompra.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem', cursor: 'pointer' }} onClick={() => setActiveTab('Pessoal')}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>PROLABORE DISPONÍVEL</span>
+                            <Wallet size={14} color="var(--accent-blue)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--accent-blue)' }}>
+                                R$ {availableForProlabore.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Unified Toolbar Row */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    marginBottom: '1.25rem'
+                }}>
+                    {/* Left: Tab Selector with Animated Orange Indicator */}
+                    <div style={{
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        backgroundColor: 'transparent',
+                        paddingBottom: '2px'
+                    }}>
+                        <button
+                            ref={todosTabRef}
+                            onClick={() => setActiveTab('Todos')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'Todos' ? 500 : 400,
+                                color: activeTab === 'Todos' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Todos ({expenses.length})
+                        </button>
+                        <button
+                            ref={operacionalTabRef}
+                            onClick={() => setActiveTab('Operacional')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'Operacional' ? 500 : 400,
+                                color: activeTab === 'Operacional' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Operacional
+                        </button>
+                        <button
+                            ref={fixosTabRef}
+                            onClick={() => setActiveTab('Custos Fixos')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'Custos Fixos' ? 500 : 400,
+                                color: activeTab === 'Custos Fixos' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Custos Fixos
+                        </button>
+                        <button
+                            ref={pessoalTabRef}
+                            onClick={() => setActiveTab('Pessoal')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'Pessoal' ? 500 : 400,
+                                color: activeTab === 'Pessoal' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Pessoal
+                        </button>
+
+                        {/* Animated Orange Tab Indicator */}
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: 0,
+                                left: `${indicatorStyle.left}px`,
+                                width: `${indicatorStyle.width}px`,
+                                height: '2px',
+                                backgroundColor: '#f97316',
+                                borderRadius: '2px',
+                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                            }}
+                        />
+                    </div>
+
+                    {/* Center: Search Field */}
+                    <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                        <Search className="search-icon" size={20} />
+                        <input
+                            type="text"
+                            placeholder="Buscar despesas por descrição ou categoria..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="search-input-field"
+                        />
+                    </div>
+
+                    {/* Right: Actions Dropdown + New Expense Button */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+                        {/* Orange Actions Dropdown */}
+                        <div ref={actionsRef} style={{ position: 'relative' }}>
+                            <button
+                                onClick={() => setIsActionsOpen(!isActionsOpen)}
+                                style={{
+                                    backgroundColor: 'transparent',
+                                    color: '#ffffff',
+                                    border: '1px solid #f97316',
+                                    borderRadius: '10px',
+                                    height: '42px',
+                                    padding: '0 1.1rem',
+                                    fontSize: '13.5px',
+                                    fontWeight: 500,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(249, 115, 22, 0.08)'}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            >
+                                <Zap size={16} color="#f97316" />
+                                <span>Ações</span>
+                                <ChevronDown size={14} color="#ffffff" style={{ transform: isActionsOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                            </button>
+
+                            {isActionsOpen && (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    right: 0,
+                                    backgroundColor: '#18181b',
+                                    borderRadius: '12px',
+                                    padding: '6px',
+                                    minWidth: '160px',
+                                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                                    zIndex: 100,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px'
+                                }}>
+                                    <button
+                                        onClick={() => setIsActionsOpen(false)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            background: 'none',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            textAlign: 'left'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                        <Download size={15} color="var(--text-muted)" />
+                                        <span>Exportar</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
                         <button
                             className="btn-add-product"
                             onClick={() => {
@@ -591,172 +899,6 @@ export default function ExpensesPage() {
                             <Plus size={18} /> Nova Despesa
                         </button>
                     </div>
-                </div>
-
-
-                {selectedExpenses.length > 0 && (
-                    <div className="animate-slide-down" style={{
-                        display: 'none', // Ocultar barra flutuante antiga
-                        // position: 'fixed',
-                        bottom: '2rem',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        backgroundColor: 'var(--card-bg)',
-                        padding: '1rem 2rem',
-                        borderRadius: '16px',
-                        boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-                        border: '1px solid var(--border)',
-                        // display: 'flex',
-                        alignItems: 'center',
-                        gap: '1.5rem',
-                        zIndex: 100
-                    }}>
-
-
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                            <button className="btn-secondary" onClick={() => handleBatchAction('status', 'Pago')} title="Marcar como Pago">
-                                <Check size={16} /> Pago
-                            </button>
-                            <button className="btn-secondary" onClick={() => handleBatchAction('status', 'Pendente')} title="Marcar como Pendente">
-                                <Wallet size={16} /> Pendente
-                            </button>
-                            <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border)', margin: '0 0.5rem' }} />
-                            <button className="btn-secondary" onClick={() => { setBatchEditType('category'); setIsBatchEditModalOpen(true); }} title="Alterar Categoria">
-                                <Filter size={16} /> Categoria
-                            </button>
-                            <button className="btn-secondary" onClick={() => { setBatchEditType('type'); setIsBatchEditModalOpen(true); }} title="Alterar Tipo">
-                                <List size={16} /> Tipo
-                            </button>
-                            <button className="btn-secondary" onClick={() => { setBatchEditType('date'); setIsBatchEditModalOpen(true); }} title="Alterar Data">
-                                <Calendar size={16} /> Data
-                            </button>
-                            <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border)', margin: '0 0.5rem' }} />
-                            <button className="btn-danger" onClick={() => handleBatchAction('delete')} title="Excluir">
-                                <Trash2 size={16} />
-                            </button>
-                        </div>
-
-                        <button onClick={() => setSelectedExpenses([])} style={{ marginLeft: '1rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-                            <X size={20} />
-                        </button>
-                    </div>
-                )}
-
-                {/* Financial Overview Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1rem', marginBottom: '2.5rem' }}>
-                    {/* Revenue Card */}
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>FATURAMENTO (MÊS)</p>
-                            <TrendingUp size={14} color="var(--accent-green)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0 }}>
-                                R$ {monthlyRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </h2>
-                        </div>
-                    </div>
-
-                    {/* Received Payments Card */}
-                    <div className="card stat-card-premium" style={{
-                        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.05) 100%)',
-                        borderColor: 'rgba(16, 185, 129, 0.2)'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em', color: 'var(--accent-green)' }}>RECEBIMENTOS (MÊS)</p>
-                            <DollarSign size={14} color="var(--accent-green)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: 'var(--accent-green)' }}>
-                                R$ {monthlyReceived.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </h2>
-                        </div>
-                    </div>
-
-                    {/* Expenses Card */}
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>A PAGAR (TOTAL)</p>
-                            <TrendingDown size={14} color="var(--accent-red)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0 }}>
-                                R$ {monthlyExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </h2>
-                        </div>
-                    </div>
-
-                    {/* Repurchase Card */}
-                    <div
-                        className="card stat-card-premium"
-                        style={{ cursor: 'pointer', transition: 'transform 0.2s' }}
-                        onClick={() => setIsRepurchaseModalOpen(true)}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>RECOMPRA DE PRODUTOS</p>
-                            <RefreshCw size={14} color="#f59e0b" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: availableForRecompra < monthlyCOGS ? 'var(--accent-red)' : '#f59e0b' }}>
-                                R$ {availableForRecompra.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </h2>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                {availableForRecompra < monthlyCOGS ? `Meta: R$ ${monthlyCOGS.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : 'Ver detalhes'}
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Prolabore Card */}
-                    <div className="card stat-card-premium" style={{
-                        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0.05) 100%)',
-                        borderColor: 'rgba(59, 130, 246, 0.2)'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em', color: 'var(--accent-blue)' }}>PROLABORE DISPONÍVEL</p>
-                            <Wallet size={14} color="var(--accent-blue)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: 'var(--accent-blue)' }}>
-                                R$ {availableForProlabore.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </h2>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filters & Search */}
-                <div className="filters-container">
-                    <div className="search-wrapper" style={{ maxWidth: '400px' }}>
-                        <Search size={18} className="search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Buscar despesas..."
-                            className="search-input-field"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                </div>
-
-                {/* Tabs */}
-                <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)' }}>
-                    {['Todos', 'Operacional', 'Custos Fixos', 'Pessoal'].map(tab => (
-                        <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            style={{
-                                padding: '0.75rem 1.5rem',
-                                background: 'transparent',
-                                border: 'none',
-                                borderBottom: activeTab === tab ? '2px solid var(--primary)' : '2px solid transparent',
-                                color: activeTab === tab ? 'var(--primary)' : 'var(--text-muted)',
-                                fontWeight: activeTab === tab ? 600 : 400,
-                                cursor: 'pointer',
-                                transition: 'all 0.2s'
-                            }}
-                        >
-                            {tab}
-                        </button>
-                    ))}
                 </div>
 
                 {/* Batch Actions Bar - Static */}
@@ -897,23 +1039,12 @@ export default function ExpensesPage() {
                                     </td>
                                     <td onClick={(e) => e.stopPropagation()}>
                                         <div className="actions-cell">
-                                            {expense.isGrouped && (
-                                                <button
-                                                    className="icon-btn"
-                                                    title="Ver Parcelas"
-                                                    onClick={() => handleOpenInstallments(expense)}
-                                                >
-                                                    <List size={16} />
-                                                </button>
-                                            )}
-                                            <button className="icon-btn" onClick={() => openEditModal(expense)}>
-                                                <Edit size={16} />
-                                            </button>
-                                            <button className="icon-btn" onClick={() => {
-                                                setExpenseToDelete(expense.id);
-                                                setIsConfirmOpen(true);
-                                            }}>
-                                                <Trash2 size={16} />
+                                            <button
+                                                className="icon-btn"
+                                                title="Mais opções"
+                                                onClick={(e) => handleOpenRowMenu(expense, e)}
+                                            >
+                                                <MoreVertical size={16} color="var(--text-muted)" />
                                             </button>
                                         </div>
                                     </td>
@@ -929,6 +1060,116 @@ export default function ExpensesPage() {
                         </tbody>
                     </table>
                 </div>
+
+                {/* Row Actions Portal Menu */}
+                {rowMenu && typeof document !== 'undefined' && createPortal(
+                    <div
+                        className="modal-backdrop-animate-in"
+                        style={{
+                            position: 'fixed',
+                            top: `${rowMenu.top}px`,
+                            left: `${rowMenu.left}px`,
+                            backgroundColor: '#18181b',
+                            borderRadius: '12px',
+                            padding: '6px',
+                            minWidth: '160px',
+                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                            border: 'none',
+                            zIndex: 99999,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {rowMenu.expense.isGrouped && (
+                            <button
+                                onClick={() => {
+                                    const exp = rowMenu.expense;
+                                    setRowMenu(null);
+                                    handleOpenInstallments(exp);
+                                }}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '10px',
+                                    width: '100%',
+                                    padding: '8px 12px',
+                                    background: 'none',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '13px',
+                                    cursor: 'pointer',
+                                    textAlign: 'left'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            >
+                                <List size={15} color="#f97316" />
+                                <span>Ver Parcelas</span>
+                            </button>
+                        )}
+
+                        <button
+                            onClick={() => {
+                                const exp = rowMenu.expense;
+                                setRowMenu(null);
+                                openEditModal(exp);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: 'var(--text-primary)',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <Edit size={15} color="#f97316" />
+                            <span>Editar Despesa</span>
+                        </button>
+
+                        <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '2px 0' }} />
+
+                        <button
+                            onClick={() => {
+                                const exp = rowMenu.expense;
+                                setRowMenu(null);
+                                setExpenseToDelete(exp.id);
+                                setIsConfirmOpen(true);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: '#ef4444',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <Trash2 size={15} color="#ef4444" />
+                            <span>Excluir</span>
+                        </button>
+                    </div>,
+                    document.body
+                )}
 
                 {/* Add/Edit Modal */}
                 <Modal

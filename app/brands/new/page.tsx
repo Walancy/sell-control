@@ -1,37 +1,69 @@
 "use client";
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
-    ChevronLeft,
     Save,
-    Upload,
-    X,
-    Image as ImageIcon,
+    ImageIcon,
     Settings,
     Globe,
     Mail,
-    Pencil
+    Pencil,
+    Tag
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { brandService } from '@/lib/services/brandService';
-import { CustomDropdown } from '@/components/ui/CustomDropdown';
+import { ToastContainer, ToastMessage, ToastType } from '@/components/ui/Toast';
 
 export default function NewBrandPage() {
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [mounted, setMounted] = useState(false);
+
+    const [activeTab, setActiveTab] = useState<'info' | 'contato'>('info');
+
+    // Tab refs for animated orange indicator
+    const infoTabRef = useRef<HTMLButtonElement>(null);
+    const contatoTabRef = useRef<HTMLButtonElement>(null);
+    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
+    useEffect(() => {
+        setMounted(true);
+        window.dispatchEvent(new CustomEvent('set-header-title', { detail: 'Nova Marca' }));
+    }, []);
+
+    useEffect(() => {
+        let targetBtn = activeTab === 'info' ? infoTabRef.current : contatoTabRef.current;
+        if (targetBtn) {
+            setIndicatorStyle({
+                left: targetBtn.offsetLeft,
+                width: targetBtn.offsetWidth
+            });
+        }
+    }, [activeTab]);
 
     const [brandData, setBrandData] = useState({
         name: '',
         description: '',
         status: 'Ativo' as 'Ativo' | 'Inativo',
         website: '',
-        contactEmail: '',
-        active: true
+        contactEmail: ''
     });
 
     const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+
+    // Toast Notifications
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastType = 'success') => {
+        const id = Math.random().toString(36).substring(2, 9);
+        setToasts(prev => [...prev, { id, message, type }]);
+    };
+    const removeToast = (id: string) => {
+        setToasts(prev => prev.filter(t => t.id !== id));
+    };
 
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -43,14 +75,15 @@ export default function NewBrandPage() {
                 };
                 reader.readAsDataURL(file);
             } else {
-                alert('Por favor, selecione apenas arquivos PNG ou SVG.');
+                showToast('Por favor, selecione apenas arquivos PNG ou SVG.', 'error');
             }
         }
     };
 
     const handleSave = async () => {
-        if (!brandData.name) {
-            alert('O nome da marca é obrigatório.');
+        if (!brandData.name.trim()) {
+            showToast('O nome da marca é obrigatório.', 'error');
+            setActiveTab('info');
             return;
         }
 
@@ -68,10 +101,13 @@ export default function NewBrandPage() {
                 revenue: 0,
                 growth: 0
             });
-            router.push('/brands');
-        } catch (error) {
+            showToast('Marca cadastrada com sucesso!', 'success');
+            setTimeout(() => {
+                router.push('/brands');
+            }, 600);
+        } catch (error: any) {
             console.error('Error creating brand:', error);
-            alert('Erro ao criar marca.');
+            showToast(`Erro ao criar marca: ${error.message || 'Falha de comunicação'}`, 'error');
         } finally {
             setIsSaving(false);
         }
@@ -79,110 +115,25 @@ export default function NewBrandPage() {
 
     return (
         <AppLayout>
-            <div className="animate-fade-in">
-                {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem' }}>
-                    <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-                        <button
-                            onClick={() => router.back()}
-                            style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '4px'
-                            }}
-                        >
-                            <ChevronLeft size={24} />
-                        </button>
-                        <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-                                <h1 style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                                    {brandData.name || 'Nova Marca'}
-                                </h1>
-                                <span style={{
-                                    backgroundColor: 'rgba(102, 102, 102, 0.1)',
-                                    color: 'var(--text-muted)',
-                                    padding: '2px 8px',
-                                    borderRadius: '12px',
-                                    fontSize: '11px',
-                                    fontWeight: 700
-                                }}>
-                                    {brandData.status}
-                                </span>
-                            </div>
-                            <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-                                {brandData.website || 'Cadastre uma nova marca parceira'}
-                            </p>
-                        </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            background: 'rgba(255,255,255,0.03)',
-                            padding: '6px 12px',
-                            borderRadius: '20px',
-                            border: '1px solid var(--border)',
-                            marginRight: '0.5rem'
-                        }}>
-                            <span style={{ fontSize: '12px', fontWeight: 600, color: brandData.active ? 'var(--accent-green)' : 'var(--text-muted)' }}>
-                                {brandData.active ? 'Ativo' : 'Inativo'}
-                            </span>
-                            <button
-                                onClick={() => setBrandData(prev => ({ ...prev, active: !prev.active, status: !prev.active ? 'Ativo' : 'Inativo' }))}
-                                style={{
-                                    width: '36px',
-                                    height: '20px',
-                                    borderRadius: '10px',
-                                    background: brandData.active ? 'var(--accent-green)' : 'var(--border)',
-                                    border: 'none',
-                                    position: 'relative',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.3s ease'
-                                }}
-                            >
-                                <div style={{
-                                    width: '14px',
-                                    height: '14px',
-                                    borderRadius: '50%',
-                                    background: 'white',
-                                    position: 'absolute',
-                                    top: '3px',
-                                    left: brandData.active ? '19px' : '3px',
-                                    transition: 'all 0.3s ease'
-                                }} />
-                            </button>
-                        </div>
-                        <button
-                            className="btn-add-product"
-                            style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}
-                            onClick={handleSave}
-                            disabled={isSaving}
-                        >
-                            <Save size={18} /> {isSaving ? 'Salvando...' : 'Salvar Marca'}
-                        </button>
-                    </div>
-                </div>
+            <div className="product-details-page" style={{ padding: '1.25rem 1.75rem' }}>
+                <ToastContainer toasts={toasts} onRemove={removeToast} />
 
-                {/* Status Bar Card */}
-                <div className="card" style={{
+                {/* Top Brand Summary Card (Igual Novo Produto) */}
+                <div style={{
                     backgroundColor: 'var(--card-bg)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '1rem 1.5rem',
-                    marginBottom: '2rem',
+                    borderRadius: '16px',
+                    padding: '1.1rem 1.5rem',
+                    marginBottom: '1.25rem',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '2rem'
+                    gap: '1.5rem'
                 }}>
                     <div style={{ position: 'relative', flex: '0 0 64px', height: '64px' }}>
                         <input
                             type="file"
                             ref={fileInputRef}
                             onChange={handleLogoChange}
-                            accept=".png,.svg"
+                            accept="image/*"
                             style={{ display: 'none' }}
                         />
                         <div
@@ -192,18 +143,19 @@ export default function NewBrandPage() {
                                 height: '64px',
                                 borderRadius: '12px',
                                 overflow: 'hidden',
-                                border: '1px solid var(--border)',
                                 cursor: 'pointer',
                                 position: 'relative',
-                                backgroundColor: 'rgba(255,255,255,0.02)'
+                                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
                             }}
                         >
                             {logoPreview ? (
-                                <img src={logoPreview} alt="Logo Preview" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '8px' }} />
+                                <img src={logoPreview} alt="Logo Preview" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
                             ) : (
-                                <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                                    <ImageIcon size={24} />
-                                </div>
+                                <Tag size={24} color="var(--text-muted)" />
                             )}
                             <div style={{
                                 position: 'absolute',
@@ -219,93 +171,331 @@ export default function NewBrandPage() {
                                 <Pencil size={16} />
                             </div>
                         </div>
-                        <style jsx>{`
-                            div:hover .image-hover-overlay {
-                                opacity: 1 !important;
-                            }
-                        `}</style>
                     </div>
 
-                    <div style={{ flex: '0 0 180px' }}>
-                        <CustomDropdown
-                            label="Status"
-                            value={brandData.status}
-                            onChange={(val) => setBrandData(prev => ({ ...prev, status: val as any, active: val === 'Ativo' }))}
-                            options={[
-                                { label: 'Ativo', value: 'Ativo' },
-                                { label: 'Inativo', value: 'Inativo' }
-                            ]}
+                    <div style={{ flex: 1 }}>
+                        <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                            {brandData.name || 'Nova Marca'}
+                        </h2>
+                        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                            {brandData.description || 'Preencha as informações principais e faça o upload do logotipo'}
+                        </p>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '2rem' }}>
+                        <div>
+                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DATA CADASTRO</p>
+                            <p style={{ fontSize: '13px', fontWeight: 600 }}>{new Date().toLocaleDateString('pt-BR')}</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tab Selector on Left */}
+                <div style={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: '1.5rem',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                    paddingBottom: '6px'
+                }}>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <button
+                            ref={infoTabRef}
+                            onClick={() => setActiveTab('info')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.6rem 1rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'info' ? 500 : 400,
+                                color: activeTab === 'info' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            <Settings size={16} /> Informações Principais
+                        </button>
+
+                        <button
+                            ref={contatoTabRef}
+                            onClick={() => setActiveTab('contato')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.6rem 1rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'contato' ? 500 : 400,
+                                color: activeTab === 'contato' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            <Globe size={16} /> Contato & Web
+                        </button>
+
+                        {/* Sliding Orange Indicator */}
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: '-6px',
+                                left: `${indicatorStyle.left}px`,
+                                width: `${indicatorStyle.width}px`,
+                                height: '2px',
+                                backgroundColor: '#f97316',
+                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                            }}
                         />
                     </div>
-
-                    <div style={{ flex: 1, display: 'flex', gap: '1.5rem' }}>
-                        <div style={{ flex: 1 }}>
-                            <label className="label" style={{ display: 'block', marginBottom: '0.75rem' }}>Website</label>
-                            <div style={{ position: 'relative' }}>
-                                <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
-                                    <Globe size={14} />
-                                </div>
-                                <input
-                                    className="input"
-                                    value={brandData.website}
-                                    onChange={(e) => setBrandData(prev => ({ ...prev, website: e.target.value }))}
-                                    placeholder="https://www.marca.com"
-                                    style={{ width: '100%', paddingLeft: '36px', background: 'transparent', borderRadius: 'var(--radius)' }}
-                                />
-                            </div>
-                        </div>
-                        <div style={{ flex: 1 }}>
-                            <label className="label" style={{ display: 'block', marginBottom: '0.75rem' }}>E-mail de Contato</label>
-                            <div style={{ position: 'relative' }}>
-                                <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
-                                    <Mail size={14} />
-                                </div>
-                                <input
-                                    className="input"
-                                    type="email"
-                                    value={brandData.contactEmail}
-                                    onChange={(e) => setBrandData(prev => ({ ...prev, contactEmail: e.target.value }))}
-                                    placeholder="contato@marca.com"
-                                    style={{ width: '100%', paddingLeft: '36px', background: 'transparent', borderRadius: 'var(--radius)' }}
-                                />
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
-                {/* Main Content */}
-                <div className="animate-fade-in">
-                    <div className="card" style={{ padding: '1.5rem', borderRadius: '16px', border: '1px solid var(--border)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                            <div style={{ color: 'var(--text-muted)' }}><Settings size={20} /></div>
-                            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Informações da Marca</h3>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                            <div>
-                                <label className="label">Nome da Marca <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-                                <input
-                                    className="input"
-                                    value={brandData.name}
-                                    onChange={(e) => setBrandData(prev => ({ ...prev, name: e.target.value }))}
-                                    placeholder="Digite o nome da marca..."
-                                    style={{ width: '100%' }}
-                                />
+                {/* Tab Content */}
+                <div>
+                    {activeTab === 'info' && (
+                        <div className="animate-fade-in" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '2rem', alignItems: 'start' }}>
+                            {/* Left Column: Information Form */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                                <div>
+                                    <label className="label" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', fontWeight: 500 }}>
+                                        Nome da Marca <span style={{ color: 'var(--accent-red)' }}>*</span>
+                                    </label>
+                                    <input
+                                        className="input"
+                                        value={brandData.name}
+                                        onChange={(e) => setBrandData(prev => ({ ...prev, name: e.target.value }))}
+                                        placeholder="Ex: Natura, Eudora, O Boticário..."
+                                        style={{ width: '100%', height: '42px', borderRadius: '10px' }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="label" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', fontWeight: 500 }}>
+                                        Descrição / História da Marca
+                                    </label>
+                                    <textarea
+                                        className="input"
+                                        rows={5}
+                                        value={brandData.description}
+                                        onChange={(e) => setBrandData(prev => ({ ...prev, description: e.target.value }))}
+                                        placeholder="Escreva uma breve apresentação da marca ou conceito..."
+                                        style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '10px', resize: 'vertical' }}
+                                    />
+                                </div>
                             </div>
 
+                            {/* Right Column: Logo Upload */}
                             <div>
-                                <label className="label">Descrição</label>
-                                <textarea
-                                    className="input"
-                                    value={brandData.description}
-                                    onChange={(e) => setBrandData(prev => ({ ...prev, description: e.target.value }))}
-                                    placeholder="Descreva a história, valores ou principais categorias desta marca..."
-                                    style={{ width: '100%', minHeight: '150px', resize: 'vertical' }}
-                                />
+                                <label className="label" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', fontWeight: 500 }}>
+                                    Logo da Marca (Vetor PNG/SVG sem fundo)
+                                </label>
+                                <div
+                                    onMouseEnter={() => setIsHovered(true)}
+                                    onMouseLeave={() => setIsHovered(false)}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    style={{
+                                        border: logoPreview ? '1px solid var(--border)' : '2px dashed var(--border)',
+                                        borderRadius: '16px',
+                                        padding: '2.5rem 1.5rem',
+                                        textAlign: 'center',
+                                        cursor: 'pointer',
+                                        backgroundColor: isHovered ? 'rgba(255, 255, 255, 0.02)' : 'rgba(255, 255, 255, 0.01)',
+                                        transition: 'all 0.2s ease',
+                                        position: 'relative',
+                                        overflow: 'hidden',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        minHeight: '220px'
+                                    }}
+                                >
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        onChange={handleLogoChange}
+                                        accept="image/png, image/svg+xml"
+                                        style={{ display: 'none' }}
+                                    />
+
+                                    {logoPreview ? (
+                                        <div style={{ position: 'relative', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                            <img
+                                                src={logoPreview}
+                                                alt="Logo preview"
+                                                style={{ maxHeight: '120px', maxWidth: '80%', objectFit: 'contain', marginBottom: '1rem' }}
+                                            />
+                                            <div style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                fontSize: '12px',
+                                                color: '#f97316',
+                                                fontWeight: 500
+                                            }}>
+                                                <Pencil size={14} /> Alterar imagem da logo
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <div style={{
+                                                width: '56px',
+                                                height: '56px',
+                                                borderRadius: '50%',
+                                                backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                marginBottom: '1rem'
+                                            }}>
+                                                <ImageIcon size={26} color="#f97316" />
+                                            </div>
+                                            <p style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                                                Clique para enviar a logo
+                                            </p>
+                                            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                                                Formatos suportados: PNG com fundo transparente ou SVG
+                                            </p>
+                                        </>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    )}
+
+                    {activeTab === 'contato' && (
+                        <div className="animate-fade-in">
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                                <div>
+                                    <label className="label" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', fontWeight: 500 }}>
+                                        Website Oficial
+                                    </label>
+                                    <div style={{ position: 'relative' }}>
+                                        <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                                            <Globe size={16} />
+                                        </div>
+                                        <input
+                                            className="input"
+                                            value={brandData.website}
+                                            onChange={(e) => setBrandData(prev => ({ ...prev, website: e.target.value }))}
+                                            placeholder="https://www.marca.com.br"
+                                            style={{ width: '100%', paddingLeft: '38px', height: '42px', borderRadius: '10px' }}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="label" style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px', fontWeight: 500 }}>
+                                        E-mail Comercial / Suporte
+                                    </label>
+                                    <div style={{ position: 'relative' }}>
+                                        <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                                            <Mail size={16} />
+                                        </div>
+                                        <input
+                                            className="input"
+                                            type="email"
+                                            value={brandData.contactEmail}
+                                            onChange={(e) => setBrandData(prev => ({ ...prev, contactEmail: e.target.value }))}
+                                            placeholder="contato@marca.com.br"
+                                            style={{ width: '100%', paddingLeft: '38px', height: '42px', borderRadius: '10px' }}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {/* Fixed App Footer Bar */}
+            {mounted && typeof document !== 'undefined' && document.getElementById('app-footer-container') ? createPortal(
+                <>
+                    <button
+                        type="button"
+                        onClick={() => router.back()}
+                        style={{
+                            backgroundColor: 'transparent',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '10px',
+                            height: '40px',
+                            padding: '0 1.25rem',
+                            fontSize: '13px',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                        Cancelar
+                    </button>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            background: 'rgba(255, 255, 255, 0.04)',
+                            padding: '6px 14px',
+                            borderRadius: '20px'
+                        }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 500, color: brandData.status === 'Ativo' ? 'var(--accent-green)' : 'var(--text-muted)' }}>
+                                {brandData.status === 'Ativo' ? 'Habilitado' : 'Desabilitado'}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setBrandData(prev => ({ ...prev, status: prev.status === 'Ativo' ? 'Inativo' : 'Ativo' }))}
+                                style={{
+                                    width: '36px',
+                                    height: '20px',
+                                    borderRadius: '10px',
+                                    background: brandData.status === 'Ativo' ? 'var(--accent-green)' : 'rgba(255,255,255,0.1)',
+                                    border: 'none',
+                                    position: 'relative',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.3s ease'
+                                }}
+                            >
+                                <div style={{
+                                    width: '14px',
+                                    height: '14px',
+                                    borderRadius: '50%',
+                                    background: 'white',
+                                    position: 'absolute',
+                                    top: '3px',
+                                    left: brandData.status === 'Ativo' ? '19px' : '3px',
+                                    transition: 'all 0.3s ease'
+                                }} />
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            className="btn-add-product"
+                            disabled={isSaving}
+                            style={{
+                                height: '40px',
+                                padding: '0 1.5rem',
+                                opacity: isSaving ? 0.6 : 1,
+                                cursor: isSaving ? 'not-allowed' : 'pointer',
+                                transition: 'all 0.2s ease'
+                            }}
+                        >
+                            <Save size={18} /> {isSaving ? 'Salvando...' : 'Salvar Marca'}
+                        </button>
+                    </div>
+                </>,
+                document.getElementById('app-footer-container')!
+            ) : null}
         </AppLayout>
     );
 }

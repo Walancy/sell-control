@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
     Search,
@@ -21,7 +22,10 @@ import {
     Edit,
     ArrowUpDown,
     ArrowUp,
-    ArrowDown
+    ArrowDown,
+    Zap,
+    ChevronDown,
+    MoreVertical
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Order, Customer, CustomerPayment } from '@/lib/types';
@@ -50,6 +54,58 @@ export default function OrdersPage() {
     const [paymentMethodFilter, setPaymentMethodFilter] = useState('Todos');
     const [activeTab, setActiveTab] = useState<'pedidos' | 'recebimentos'>('pedidos');
     const [payments, setPayments] = useState<CustomerPayment[]>([]);
+
+    // Ref & Animation state for Toolbar Actions & Tabs
+    const [isActionsOpen, setIsActionsOpen] = useState(false);
+    const actionsRef = useRef<HTMLDivElement>(null);
+    const pedidosTabRef = useRef<HTMLButtonElement>(null);
+    const recebimentosTabRef = useRef<HTMLButtonElement>(null);
+    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
+    useEffect(() => {
+        const targetBtn = activeTab === 'pedidos' ? pedidosTabRef.current : recebimentosTabRef.current;
+        if (targetBtn) {
+            setIndicatorStyle({
+                left: targetBtn.offsetLeft,
+                width: targetBtn.offsetWidth
+            });
+        }
+    }, [activeTab, orders.length, payments.length]);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (actionsRef.current && !actionsRef.current.contains(event.target as Node)) {
+                setIsActionsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    // Row Menu Portal State
+    const [rowMenu, setRowMenu] = useState<{ type: 'order' | 'payment'; item: any; top: number; left: number } | null>(null);
+
+    useEffect(() => {
+        if (!rowMenu) return;
+        const handleCloseMenu = () => setRowMenu(null);
+        window.addEventListener('click', handleCloseMenu);
+        window.addEventListener('scroll', handleCloseMenu, true);
+        return () => {
+            window.removeEventListener('click', handleCloseMenu);
+            window.removeEventListener('scroll', handleCloseMenu, true);
+        };
+    }, [rowMenu]);
+
+    const handleOpenRowMenu = (type: 'order' | 'payment', item: any, e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect();
+        setRowMenu({
+            type,
+            item,
+            top: rect.bottom + 4,
+            left: Math.max(10, rect.right - 160)
+        });
+    };
 
     // Selection state for bulk actions
     const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
@@ -340,26 +396,231 @@ export default function OrdersPage() {
     return (
         <AppLayout>
             <div className="animate-fade-in">
-                {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+                {/* KPI Metric Strip */}
+                <div style={{
+                    backgroundColor: 'var(--card-bg)',
+                    borderRadius: '16px',
+                    padding: '1.1rem 1.5rem',
+                    marginBottom: '1.25rem',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gap: '1.25rem',
+                    alignItems: 'center'
+                }}>
                     <div>
-                        <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '4px' }}>Gerenciar Vendas</h1>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>Acompanhe todas as vendas do sistema</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>TOTAL DE VENDAS</span>
+                            <ShoppingBag size={14} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>{orders.length}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>pedidos</span>
+                        </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '1rem' }}>
-                        <button className="btn-action-outline" style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}>
-                            <Download size={18} /> Exportar
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>RECEITA TOTAL</span>
+                            <DollarSign size={14} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
+                                R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div
+                        style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem', cursor: 'pointer' }}
+                        onClick={() => setActiveTab('recebimentos')}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>RECEBIDO</span>
+                            <CheckCircle2 size={14} color="var(--accent-green)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--accent-green)' }}>
+                                R$ {receivedRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div
+                        style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem', cursor: 'pointer' }}
+                        onClick={() => {
+                            setActiveTab('pedidos');
+                            setPaymentStatusFilter('Pendente');
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>PENDENTE</span>
+                            <Calendar size={14} color="#f59e0b" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: '#f59e0b' }}>
+                                R$ {pendingRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Unified Toolbar Row (Tabs + Search + Filters + Actions + Add Button) */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    marginBottom: '1.25rem'
+                }}>
+                    {/* Left: Tabs with Animated Orange Indicator */}
+                    <div style={{
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        backgroundColor: 'transparent',
+                        paddingBottom: '2px'
+                    }}>
+                        <button
+                            ref={pedidosTabRef}
+                            onClick={() => setActiveTab('pedidos')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'pedidos' ? 500 : 400,
+                                color: activeTab === 'pedidos' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Vendas ({orders.length})
                         </button>
                         <button
-                            className="btn-add-product"
-                            style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}
+                            ref={recebimentosTabRef}
+                            onClick={() => setActiveTab('recebimentos')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'recebimentos' ? 500 : 400,
+                                color: activeTab === 'recebimentos' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Recebimentos ({payments.length})
+                        </button>
+
+                        {/* Animated Orange Tab Indicator */}
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: 0,
+                                left: `${indicatorStyle.left}px`,
+                                width: `${indicatorStyle.width}px`,
+                                height: '2px',
+                                backgroundColor: '#f97316',
+                                borderRadius: '2px',
+                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                            }}
+                        />
+                    </div>
+
+                    {/* Center: Search Field */}
+                    <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                        <Search className="search-icon" size={20} />
+                        <input
+                            type="text"
+                            placeholder="Buscar vendas por código ou cliente..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="search-input-field"
+                        />
+                    </div>
+
+                    {/* Right: Actions Dropdown + New Order Button */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+                        {/* Orange Actions Dropdown */}
+                        <div ref={actionsRef} style={{ position: 'relative' }}>
+                            <button
+                                onClick={() => setIsActionsOpen(!isActionsOpen)}
+                                style={{
+                                    backgroundColor: 'transparent',
+                                    color: '#ffffff',
+                                    border: '1px solid #f97316',
+                                    borderRadius: '10px',
+                                    height: '42px',
+                                    padding: '0 1.1rem',
+                                    fontSize: '13.5px',
+                                    fontWeight: 500,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(249, 115, 22, 0.08)'}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            >
+                                <Zap size={16} color="#f97316" />
+                                <span>Ações</span>
+                                <ChevronDown size={14} color="#ffffff" style={{ transform: isActionsOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                            </button>
+
+                            {isActionsOpen && (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    right: 0,
+                                    backgroundColor: '#18181b',
+                                    borderRadius: '12px',
+                                    padding: '6px',
+                                    minWidth: '160px',
+                                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                                    zIndex: 100,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px'
+                                }}>
+                                    <button
+                                        onClick={() => setIsActionsOpen(false)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            background: 'none',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            textAlign: 'left'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                        <Download size={15} color="var(--text-muted)" />
+                                        <span>Exportar</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <button
+                            className="btn-action-outline"
+                            style={{ height: '42px', padding: '0 1.1rem', fontSize: '13.5px' }}
                             onClick={() => setIsPaymentCustomerModalOpen(true)}
                         >
-                            <Plus size={18} /> Novo Recebimento
+                            <Plus size={16} color="#f97316" /> Novo Recebimento
                         </button>
+
                         <button
                             className="btn-add-product"
-                            style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}
                             onClick={() => setIsCustomerModalOpen(true)}
                         >
                             <Plus size={18} /> Nova Venda
@@ -367,133 +628,27 @@ export default function OrdersPage() {
                     </div>
                 </div>
 
-                {/* KPIs */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '2.5rem' }}>
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>TOTAL DE VENDAS</p>
-                            <ShoppingBag size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0 }}>{orders.length}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 600, display: 'flex', alignItems: 'center' }}>
-                                <TrendingUp size={10} /> +8 este mês
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>RECEITA TOTAL</p>
-                            <DollarSign size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0 }}>R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Previsto</span>
-                        </div>
-                    </div>
-
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>RECEBIDO</p>
-                            <CheckCircle2 size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0, color: 'var(--accent-green)' }}>R$ {receivedRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Em caixa</span>
-                        </div>
-                    </div>
-
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>PENDENTE</p>
-                            <Calendar size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0, color: '#f59e0b' }}>R$ {pendingRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>A receber</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filters */}
-                <div className="filters-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div className="search-wrapper" style={{ maxWidth: '400px', flex: 1 }}>
-                        <Search size={18} className="search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Buscar vendas..."
-                            className="search-input-field"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-
-
-                        <div className="filter-item" style={{ minWidth: '160px' }}>
-                            <CustomDropdown
-                                label="Status Pagamento"
-                                value={paymentStatusFilter}
-                                onChange={setPaymentStatusFilter}
-                                options={[
-                                    { label: 'Todos', value: 'Todos' },
-                                    { label: 'Pago', value: 'Pago' },
-                                    { label: 'Pendente', value: 'Pendente' },
-                                    { label: 'Atrasado', value: 'Atrasado' }
-                                ]}
-                            />
-                        </div>
-
-                        <div className="filter-item" style={{ minWidth: '160px' }}>
-                            <CustomDropdown
-                                label="Forma de Pagamento"
-                                value={paymentMethodFilter}
-                                onChange={setPaymentMethodFilter}
-                                options={[
-                                    { label: 'Todas', value: 'Todos' },
-                                    { label: 'Cartão de Crédito', value: 'Cartão de Crédito' },
-                                    { label: 'Cartão de Débito', value: 'Cartão de Débito' },
-                                    { label: 'Pix', value: 'Pix' },
-                                    { label: 'Boleto', value: 'Boleto Bancário' },
-                                    { label: 'Dinheiro', value: 'Dinheiro' }
-                                ]}
-                            />
-                        </div>
-                    </div>
-                </div>
-
                 {/* Bulk Actions */}
                 {selectedOrderIds.length > 0 && (
                     <div className="animate-fade-in" style={{
-                        marginBottom: '1.5rem',
-                        padding: '1rem',
-                        background: 'rgba(59, 130, 246, 0.1)',
-                        border: '1px solid var(--accent-blue)',
+                        backgroundColor: 'var(--card-bg)',
                         borderRadius: '12px',
+                        marginBottom: '1.25rem',
+                        padding: '0.75rem 1.25rem',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between'
                     }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            <span style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{selectedOrderIds.length} vendas selecionadas</span>
+                            <span style={{ fontWeight: 400, color: 'var(--foreground)', fontSize: '13.5px' }}>
+                                {selectedOrderIds.length} vendas selecionadas
+                            </span>
                         </div>
                         <div style={{ display: 'flex', gap: '1rem' }}>
                             <button
+                                className="btn-action-outline"
+                                style={{ borderColor: '#ef4444', color: '#ef4444' }}
                                 onClick={handleBulkDelete}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    padding: '8px 16px',
-                                    background: '#ef4444',
-                                    color: 'white',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    fontWeight: 600,
-                                    cursor: 'pointer'
-                                }}
                             >
                                 <Trash2 size={16} /> Excluir Selecionados
                             </button>
@@ -501,48 +656,9 @@ export default function OrdersPage() {
                     </div>
                 )}
 
-                {/* Tabs */}
-                <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border)' }}>
-                    <button
-                        onClick={() => setActiveTab('pedidos')}
-                        style={{
-                            padding: '0.75rem 1.5rem',
-                            background: 'transparent',
-                            border: 'none',
-                            borderBottom: activeTab === 'pedidos' ? '2px solid var(--primary)' : '2px solid transparent',
-                            color: activeTab === 'pedidos' ? 'var(--primary)' : 'var(--text-muted)',
-                            fontWeight: activeTab === 'pedidos' ? 600 : 400,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        Vendas
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('recebimentos')}
-                        style={{
-                            padding: '0.75rem 1.5rem',
-                            background: 'transparent',
-                            border: 'none',
-                            borderBottom: activeTab === 'recebimentos' ? '2px solid var(--primary)' : '2px solid transparent',
-                            color: activeTab === 'recebimentos' ? 'var(--primary)' : 'var(--text-muted)',
-                            fontWeight: activeTab === 'recebimentos' ? 600 : 400,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        Recebimentos
-                    </button>
-                </div>
-
                 {/* Table */}
                 {activeTab === 'pedidos' ? (
                     <>
-                        <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Lista de Vendas</h3>
-                            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{filteredOrders.length} vendas encontradas</p>
-                        </div>
-
                         <div className="table-wrapper">
                             <table className="products-table">
                                 <thead>
@@ -556,12 +672,6 @@ export default function OrdersPage() {
                                                 />
                                                 <span className="checkmark"></span>
                                             </label>
-                                        </th>
-                                        <th onClick={() => handleSort('id')} style={{ cursor: 'pointer' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                VENDA
-                                                {renderSortIcon('id')}
-                                            </div>
                                         </th>
                                         <th onClick={() => handleSort('customerName')} style={{ cursor: 'pointer' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -627,12 +737,6 @@ export default function OrdersPage() {
                                                     </label>
                                                 </td>
                                                 <td>
-                                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                        <span style={{ fontWeight: 700 }}>#{filteredOrders.length - index}</span>
-                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>ID: {order.id.slice(0, 8)}</span>
-                                                    </div>
-                                                </td>
-                                                <td>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                                         <div style={{ width: '32px', height: '32px', borderRadius: '8px', overflow: 'hidden', background: 'var(--border)' }}>
                                                             {customer?.avatar ? (
@@ -694,11 +798,12 @@ export default function OrdersPage() {
                                                 </td>
                                                 <td onClick={(e) => e.stopPropagation()}>
                                                     <div className="actions-cell">
-                                                        <button className="icon-btn" title="Editar" onClick={() => router.push(`/customers/${order.customer_id}/orders/${order.id}`)}>
-                                                            <Edit size={16} />
-                                                        </button>
-                                                        <button className="icon-btn delete-btn" title="Excluir" onClick={() => handleDeleteOrder(order.id)}>
-                                                            <Trash2 size={16} />
+                                                        <button
+                                                            className="icon-btn"
+                                                            title="Mais opções"
+                                                            onClick={(e) => handleOpenRowMenu('order', order, e)}
+                                                        >
+                                                            <MoreVertical size={16} color="var(--text-muted)" />
                                                         </button>
                                                     </div>
                                                 </td>
@@ -711,18 +816,12 @@ export default function OrdersPage() {
                     </>
                 ) : (
                     <>
-                        <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Lista de Recebimentos</h3>
-                            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{payments.length} recebimentos encontrados</p>
-                        </div>
-
                         <div className="table-wrapper">
                             <table className="products-table">
                                 <thead>
                                     <tr>
                                         <th>DATA</th>
                                         <th>CLIENTE</th>
-                                        <th>VENDA</th>
                                         <th>VALOR</th>
                                         <th>FORMA DE PAGAMENTO</th>
                                         <th>OBSERVAÇÕES</th>
@@ -772,22 +871,6 @@ export default function OrdersPage() {
                                                             </div>
                                                         </td>
                                                         <td>
-                                                            {payment.order_id && order ? (
-                                                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--accent-blue)' }}>
-                                                                        Venda #{orders.length - orders.findIndex(o => o.id === payment.order_id)}
-                                                                    </span>
-                                                                    {payment.installment_number && (
-                                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                                                            Parcela {payment.installment_number}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            ) : (
-                                                                <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>-</span>
-                                                            )}
-                                                        </td>
-                                                        <td>
                                                             <span style={{ fontWeight: 700, color: 'var(--accent-green)' }}>
                                                                 R$ {payment.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                                             </span>
@@ -806,17 +889,10 @@ export default function OrdersPage() {
                                                             <div className="actions-cell">
                                                                 <button
                                                                     className="icon-btn"
-                                                                    title="Editar"
-                                                                    onClick={() => handleEditPayment(payment)}
+                                                                    title="Mais opções"
+                                                                    onClick={(e) => handleOpenRowMenu('payment', payment, e)}
                                                                 >
-                                                                    <Edit size={16} />
-                                                                </button>
-                                                                <button
-                                                                    className="icon-btn delete-btn"
-                                                                    title="Excluir"
-                                                                    onClick={() => handleDeletePayment(payment.id)}
-                                                                >
-                                                                    <Trash2 size={16} />
+                                                                    <MoreVertical size={16} color="var(--text-muted)" />
                                                                 </button>
                                                             </div>
                                                         </td>
@@ -828,6 +904,144 @@ export default function OrdersPage() {
                             </table>
                         </div>
                     </>
+                )}
+
+                {/* Row Actions Portal Menu */}
+                {rowMenu && typeof document !== 'undefined' && createPortal(
+                    <div
+                        className="modal-backdrop-animate-in"
+                        style={{
+                            position: 'fixed',
+                            top: `${rowMenu.top}px`,
+                            left: `${rowMenu.left}px`,
+                            backgroundColor: '#18181b',
+                            borderRadius: '12px',
+                            padding: '6px',
+                            minWidth: '160px',
+                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                            border: 'none',
+                            zIndex: 99999,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {rowMenu.type === 'order' ? (
+                            <>
+                                <button
+                                    onClick={() => {
+                                        const order = rowMenu.item;
+                                        setRowMenu(null);
+                                        router.push(`/customers/${order.customer_id}/orders/${order.id}`);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        background: 'none',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        color: 'var(--text-primary)',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        textAlign: 'left'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Eye size={15} color="#f97316" />
+                                    <span>Ver / Editar</span>
+                                </button>
+                                <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '2px 0' }} />
+                                <button
+                                    onClick={() => {
+                                        const order = rowMenu.item;
+                                        setRowMenu(null);
+                                        handleDeleteOrder(order.id);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        background: 'none',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        color: '#ef4444',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        textAlign: 'left'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Trash2 size={15} color="#ef4444" />
+                                    <span>Excluir</span>
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    onClick={() => {
+                                        const payment = rowMenu.item;
+                                        setRowMenu(null);
+                                        handleEditPayment(payment);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        background: 'none',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        color: 'var(--text-primary)',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        textAlign: 'left'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Edit size={15} color="#f97316" />
+                                    <span>Editar Pagamento</span>
+                                </button>
+                                <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '2px 0' }} />
+                                <button
+                                    onClick={() => {
+                                        const payment = rowMenu.item;
+                                        setRowMenu(null);
+                                        handleDeletePayment(payment.id);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        background: 'none',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        color: '#ef4444',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        textAlign: 'left'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    <Trash2 size={15} color="#ef4444" />
+                                    <span>Excluir</span>
+                                </button>
+                            </>
+                        )}
+                    </div>,
+                    document.body
                 )}
 
                 {/* Modal de Seleção de Cliente */}

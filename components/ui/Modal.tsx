@@ -11,6 +11,8 @@ interface ModalProps {
 
 export function Modal({ isOpen, onClose, title, children, maxWidth = '500px' }: ModalProps) {
     const [mounted, setMounted] = useState(false);
+    const [isRendered, setIsRendered] = useState(false);
+    const [isClosing, setIsClosing] = useState(false);
 
     useEffect(() => {
         setMounted(true);
@@ -18,8 +20,30 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = '500px' }: 
     }, []);
 
     useEffect(() => {
+        if (isOpen) {
+            setIsRendered(true);
+            setIsClosing(false);
+        } else if (isRendered) {
+            setIsClosing(true);
+            const timer = setTimeout(() => {
+                setIsRendered(false);
+                setIsClosing(false);
+            }, 180);
+            return () => clearTimeout(timer);
+        }
+    }, [isOpen]);
+
+    const handleClose = () => {
+        setIsClosing(true);
+        setTimeout(() => {
+            onClose();
+            setIsClosing(false);
+        }, 180);
+    };
+
+    useEffect(() => {
         const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') handleClose();
         };
 
         if (isOpen) {
@@ -31,26 +55,29 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = '500px' }: 
             window.removeEventListener('keydown', handleEsc);
             document.body.style.overflow = 'unset';
         };
-    }, [isOpen, onClose]);
+    }, [isOpen]);
 
     const mouseDownTarget = useRef<EventTarget | null>(null);
 
-    if (!mounted || !isOpen) return null;
+    if (!mounted || !isRendered) return null;
 
     return createPortal(
         <div
-            className="overlay"
+            className={`overlay ${isClosing ? 'modal-backdrop-animate-out' : 'modal-backdrop-animate-in'}`}
             onMouseDown={(e) => mouseDownTarget.current = e.target}
             onMouseUp={(e) => {
                 if (mouseDownTarget.current === e.currentTarget && e.target === e.currentTarget) {
-                    onClose();
+                    handleClose();
                 }
             }}
         >
-            <div className="modal-content" style={{ maxWidth, width: '100%' }}>
+            <div
+                className={`modal-content ${isClosing ? 'modal-content-animate-out' : 'modal-content-animate-in'}`}
+                style={{ maxWidth, width: '100%' }}
+            >
                 <div className="modal-header">
                     {title && <h3 className="modal-title">{title}</h3>}
-                    <button onClick={onClose} className="close-btn">
+                    <button onClick={handleClose} className="close-btn">
                         ✕
                     </button>
                 </div>

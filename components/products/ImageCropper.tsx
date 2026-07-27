@@ -166,7 +166,7 @@ export function ImageCropper({ isOpen, onClose, onComplete, imageFile }: ImageCr
 
     return createPortal(
         <div className="overlay" style={{ zIndex: 10000 }}>
-            <div className="modal-content" style={{ maxWidth: '800px', height: '80vh', display: 'flex', flexDirection: 'column' }}>
+            <div className="modal-content" style={{ maxWidth: '900px', width: '90vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
                 <div className="modal-header">
                     <h3 className="modal-title">Ajustar Imagem</h3>
                     <button onClick={onClose} className="close-btn">
@@ -179,23 +179,31 @@ export function ImageCropper({ isOpen, onClose, onComplete, imageFile }: ImageCr
                     flex: 1,
                     background: '#000',
                     borderRadius: '12px',
-                    overflow: 'auto',
-                    marginBottom: '1.5rem',
+                    overflow: 'hidden',
+                    marginBottom: '1.25rem',
                     display: 'flex',
                     justifyContent: 'center',
-                    alignItems: 'center'
+                    alignItems: 'center',
+                    padding: '1rem',
+                    minHeight: '320px'
                 }}>
                     <ReactCrop
                         crop={crop}
                         onChange={(c) => setCrop(c)}
                         onComplete={(c) => setCompletedCrop(c)}
+                        style={{ maxWidth: '100%', maxHeight: '100%' }}
                     >
                         <img
                             ref={imgRef}
                             src={imgSrc}
                             alt="Crop me"
                             onLoad={onImageLoad}
-                            style={{ maxWidth: '100%', maxHeight: '60vh' }}
+                            style={{
+                                maxWidth: '100%',
+                                maxHeight: 'calc(75vh - 140px)',
+                                objectFit: 'contain',
+                                display: 'block'
+                            }}
                         />
                     </ReactCrop>
                 </div>

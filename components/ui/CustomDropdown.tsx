@@ -4,13 +4,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search } from 'lucide-react';
 
-interface Option {
+export interface Option {
     label: string;
     value: string;
+    icon?: string;
 }
 
 export interface CustomDropdownProps {
-    label?: string;
+    label?: React.ReactNode;
     options: Option[];
     value: string | string[];
     onChange: (value: any) => void;
@@ -19,9 +20,10 @@ export interface CustomDropdownProps {
     searchable?: boolean;
     disabled?: boolean;
     multiple?: boolean;
+    error?: boolean;
 }
 
-export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false }: CustomDropdownProps) {
+export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false }: CustomDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -133,20 +135,18 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 left: `${menuPosition.left}px`,
                 width: `${menuPosition.width}px`,
                 maxHeight: '300px',
-                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                padding: '6px',
                 zIndex: 9999
             }}
         >
             {searchable && (
                 <div style={{
-                    padding: '8px 8px 8px 8px',
-                    borderBottom: '1px solid var(--border)',
-                    position: 'sticky',
-                    top: '-1px',
-                    background: 'var(--card-bg)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    zIndex: 10
+                    padding: '4px 4px 8px 4px',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                    flexShrink: 0
                 }}>
                     <div style={{ position: 'relative' }}>
                         <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 2 }} />
@@ -161,55 +161,76 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                                 width: '100%',
                                 padding: '6px 10px 6px 32px',
                                 background: 'rgba(255,255,255,0.05)',
-                                border: '1px solid var(--border)',
-                                borderRadius: '6px',
+                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                borderRadius: '8px',
                                 color: 'var(--text-primary)',
                                 fontSize: '13px',
-                                outline: 'none',
-                                position: 'relative',
-                                zIndex: 1
+                                outline: 'none'
                             }}
                         />
                     </div>
                 </div>
             )}
-            {filteredOptions.length > 0 ? (
-                filteredOptions.map((option) => {
-                    const selected = isSelected(option.value);
-                    return (
-                        <div
-                            key={option.value}
-                            className={`custom-dropdown-item ${selected ? 'selected' : ''}`}
-                            onClick={() => handleOptionClick(option.value)}
-                        >
-                            {multiple && (
-                                <div style={{
-                                    width: '16px',
-                                    height: '16px',
-                                    borderRadius: '4px',
-                                    border: `1px solid ${selected ? 'var(--accent-blue)' : 'var(--border)'}`,
-                                    background: selected ? 'var(--accent-blue)' : 'transparent',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    marginRight: '8px',
-                                    transition: 'all 0.2s'
-                                }}>
-                                    {selected && <Check size={12} color="white" />}
+            <div style={{
+                overflowY: 'auto',
+                flex: 1,
+                paddingTop: searchable ? '4px' : '0'
+            }}>
+                {filteredOptions.length > 0 ? (
+                    filteredOptions.map((option) => {
+                        const selected = isSelected(option.value);
+                        return (
+                            <div
+                                key={option.value}
+                                className={`custom-dropdown-item ${selected ? 'selected' : ''}`}
+                                onClick={() => handleOptionClick(option.value)}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                                    {multiple && (
+                                        <div style={{
+                                            width: '16px',
+                                            height: '16px',
+                                            borderRadius: '4px',
+                                            border: `1px solid ${selected ? 'var(--accent-blue)' : 'var(--border)'}`,
+                                            background: selected ? 'var(--accent-blue)' : 'transparent',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            marginRight: '4px',
+                                            transition: 'all 0.2s',
+                                            flexShrink: 0
+                                        }}>
+                                            {selected && <Check size={12} color="white" />}
+                                        </div>
+                                    )}
+                                    {option.icon && (
+                                        <img
+                                            src={option.icon}
+                                            alt=""
+                                            style={{
+                                                width: '22px',
+                                                height: '22px',
+                                                objectFit: 'contain',
+                                                flexShrink: 0
+                                            }}
+                                        />
+                                    )}
+                                    <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{option.label}</span>
                                 </div>
-                            )}
-                            <span>{option.label}</span>
-                            {!multiple && selected && <Check size={14} className="check-icon" />}
-                        </div>
-                    );
-                })
-            ) : (
-                <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                    Nenhum resultado encontrado
-                </div>
-            )}
+                                {!multiple && selected && <Check size={14} className="check-icon" style={{ flexShrink: 0 }} />}
+                            </div>
+                        );
+                    })
+                ) : (
+                    <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                        Nenhum resultado encontrado
+                    </div>
+                )}
+            </div>
         </div>
     );
+
+    const selectedOption = !multiple ? options.find(opt => opt.value === value) : null;
 
     return (
         <div className={`custom-dropdown-container ${className} ${disabled ? 'disabled' : ''}`} ref={dropdownRef} style={disabled ? { opacity: 0.6, pointerEvents: 'none' } : {}}>
@@ -218,8 +239,21 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 ref={triggerRef}
                 className={`custom-dropdown-trigger ${isOpen ? 'open' : ''}`}
                 onClick={() => !disabled && setIsOpen(!isOpen)}
+                style={error ? { border: '1px solid #ef4444', boxShadow: '0 0 0 1px #ef4444' } : undefined}
             >
-                <span className="selected-value">
+                <span className="selected-value" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {selectedOption?.icon && (
+                        <img
+                            src={selectedOption.icon}
+                            alt=""
+                            style={{
+                                width: '22px',
+                                height: '22px',
+                                objectFit: 'contain',
+                                flexShrink: 0
+                            }}
+                        />
+                    )}
                     {getDisplayLabel()}
                 </span>
                 <ChevronDown size={16} className={`chevron ${isOpen ? 'rotate' : ''}`} />

@@ -336,7 +336,7 @@ export default function CustomerDetailsClientPage() {
                                 </div>
                                 <div>
                                     <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Pago</p>
-                                    <h2 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-green)' }}>
+                                    <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-green)' }}>
                                         R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                     </h2>
                                 </div>
@@ -347,7 +347,7 @@ export default function CustomerDetailsClientPage() {
                                 </div>
                                 <div>
                                     <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Em Aberto</p>
-                                    <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#f59e0b' }}>
+                                    <h2 style={{ fontSize: '16px', fontWeight: 600, color: '#f59e0b' }}>
                                         R$ {totalOpen.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                     </h2>
                                 </div>
@@ -358,7 +358,7 @@ export default function CustomerDetailsClientPage() {
                                 </div>
                                 <div>
                                     <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Saldo Total</p>
-                                    <h2 style={{ fontSize: '16px', fontWeight: 800 }}>R$ {customer.totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
+                                    <h2 style={{ fontSize: '16px', fontWeight: 600 }}>R$ {customer.totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
                                 </div>
                             </div>
 
@@ -369,7 +369,7 @@ export default function CustomerDetailsClientPage() {
                                     </div>
                                     <div>
                                         <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Dívida Avulsa</p>
-                                        <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#ef4444' }}>R$ {customer.standalone_debt.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
+                                        <h2 style={{ fontSize: '16px', fontWeight: 600, color: '#ef4444' }}>R$ {customer.standalone_debt.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
                                     </div>
                                 </div>
                             ) : null}

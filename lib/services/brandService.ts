@@ -199,6 +199,79 @@ export const brandService = {
         return data as Brand;
     },
 
+    async toggleStatus(brandId: string, newStatus: 'Ativo' | 'Inativo') {
+        const { data: brand, error: fetchError } = await supabase
+            .from('brands')
+            .select('id, name, status')
+            .eq('id', brandId)
+            .single();
+
+        if (fetchError || !brand) throw fetchError;
+
+        // Update brand status
+        const { error: updateError } = await supabase
+            .from('brands')
+            .update({ status: newStatus })
+            .eq('id', brandId);
+
+        if (updateError) throw updateError;
+
+        // Cascade to products
+        const isActive = newStatus === 'Ativo';
+        const { error: productsError } = await supabase
+            .from('products')
+            .update({
+                active: isActive,
+                show_in_ecommerce: isActive
+            })
+            .eq('brand', brand.name);
+
+        if (productsError) {
+            console.error('Error updating brand products status:', productsError);
+        }
+
+        cache.invalidatePattern('brands');
+        cache.invalidatePattern('products');
+    },
+
+    async bulkUpdateStatus(brandIds: string[], newStatus: 'Ativo' | 'Inativo') {
+        if (brandIds.length === 0) return;
+
+        const { data: brands, error: fetchError } = await supabase
+            .from('brands')
+            .select('id, name')
+            .in('id', brandIds);
+
+        if (fetchError || !brands) throw fetchError;
+
+        const brandNames = brands.map(b => b.name);
+
+        const { error: updateError } = await supabase
+            .from('brands')
+            .update({ status: newStatus })
+            .in('id', brandIds);
+
+        if (updateError) throw updateError;
+
+        const isActive = newStatus === 'Ativo';
+        if (brandNames.length > 0) {
+            const { error: productsError } = await supabase
+                .from('products')
+                .update({
+                    active: isActive,
+                    show_in_ecommerce: isActive
+                })
+                .in('brand', brandNames);
+
+            if (productsError) {
+                console.error('Error updating products for bulk brands:', productsError);
+            }
+        }
+
+        cache.invalidatePattern('brands');
+        cache.invalidatePattern('products');
+    },
+
     async delete(id: string) {
         const { error } = await supabase
             .from('brands')

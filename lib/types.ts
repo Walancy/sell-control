@@ -22,7 +22,10 @@ export interface Product {
     ncm?: string; // Nomenclatura Comum do Mercosul
     cfop?: string; // Código Fiscal de Operações e Prestações
     unit?: string; // Unidade de medida (UN, KG, M, etc)
+    weight?: number; // Peso em kg ou gramas
     coloration?: string; // Numeração da coloração
+    lineType?: 'Home Care' | 'Profissional'; // Tipo de linha do produto
+    showInEcommerce?: boolean; // Exibição no e-commerce
     kitItems?: { productId: string; quantity: number; }[]; // Itens do kit
 }
 export interface Brand {

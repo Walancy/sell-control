@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
     Search,
@@ -11,24 +12,23 @@ import {
     Users,
     UserCheck,
     TrendingUp,
-    TrendingDown,
     DollarSign,
     MoreHorizontal,
-    Mail,
-    Phone,
-    MapPin,
+    MoreVertical,
     ArrowUpDown,
     ArrowUp,
-    ArrowDown
+    ArrowDown,
+    Zap,
+    ChevronDown,
+    Wallet
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Customer } from '@/lib/types';
-import { useEffect } from 'react';
 import { customerService } from '@/lib/services/customerService';
 import { orderService } from '@/lib/services/orderService';
 import { supabase } from '@/lib/supabase';
-import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { LoadingBar } from '@/components/ui/LoadingBar';
 
 type SortConfig = {
     key: keyof Customer | '';
@@ -40,7 +40,7 @@ export default function CustomersPage() {
     const [customers, setCustomers] = useState<Customer[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
-    const [kpiPeriod, setKpiPeriod] = useState('30');
+    const [activeTab, setActiveTab] = useState<'all' | 'active' | 'inactive'>('all');
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [customerToDelete, setCustomerToDelete] = useState<string | null>(null);
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
@@ -49,8 +49,38 @@ export default function CustomersPage() {
     const [debtModalType, setDebtModalType] = useState<'add' | 'subtract'>('add');
     const [debtAmount, setDebtAmount] = useState('');
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
-    const [orders, setOrders] = useState<any[]>([]);
-    const [payments, setPayments] = useState<any[]>([]);
+
+    // Dropdown & Tabs Ref State
+    const [isActionsOpen, setIsActionsOpen] = useState(false);
+    const actionsRef = useRef<HTMLDivElement>(null);
+    const allTabRef = useRef<HTMLButtonElement>(null);
+    const activeTabRef = useRef<HTMLButtonElement>(null);
+    const inactiveTabRef = useRef<HTMLButtonElement>(null);
+    const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
+    // Row Menu Portal State
+    const [rowMenu, setRowMenu] = useState<{ customerId: string; top: number; left: number } | null>(null);
+
+    useEffect(() => {
+        if (!rowMenu) return;
+        const handleCloseMenu = () => setRowMenu(null);
+        window.addEventListener('click', handleCloseMenu);
+        window.addEventListener('scroll', handleCloseMenu, true);
+        return () => {
+            window.removeEventListener('click', handleCloseMenu);
+            window.removeEventListener('scroll', handleCloseMenu, true);
+        };
+    }, [rowMenu]);
+
+    const handleOpenRowMenu = (customerId: string, e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect();
+        setRowMenu({
+            customerId,
+            top: rect.bottom + 4,
+            left: Math.max(10, rect.right - 180)
+        });
+    };
 
     useEffect(() => {
         loadCustomers();
@@ -60,27 +90,20 @@ export default function CustomersPage() {
         try {
             setIsLoading(true);
 
-            // Carregar clientes, vendas e pagamentos
             const [customersData, ordersData, paymentsData] = await Promise.all([
                 customerService.getAll(),
                 orderService.getAll(),
                 supabase.from('customer_payments').select('*')
             ]);
 
-            // Calcular totalDebt real para cada cliente
             const customersWithRealDebt = customersData.map(customer => {
-                // Total de vendas do cliente
                 const customerOrders = ordersData.filter(o => o.customer_id === customer.id);
                 const totalSpent = customerOrders.reduce((sum, order) => sum + order.total, 0);
 
-                // Total pago pelo cliente (soma real dos pagamentos)
                 const customerPayments = paymentsData.data?.filter(p => p.customer_id === customer.id) || [];
                 const totalPaid = customerPayments.reduce((sum, payment) => sum + payment.amount, 0);
 
-                // Dívida de vendas = Total gasto - Total pago
                 const ordersDebt = totalSpent - totalPaid;
-
-                // Dívida total = Dívida de vendas + Dívida avulsa
                 const realDebt = ordersDebt + (customer.standalone_debt || 0);
 
                 return {
@@ -91,14 +114,40 @@ export default function CustomersPage() {
             });
 
             setCustomers(customersWithRealDebt);
-            setOrders(ordersData);
-            setPayments(paymentsData.data || []);
         } catch (error) {
             console.error('Error loading customers:', error);
         } finally {
             setIsLoading(false);
         }
     };
+
+    const activeCustomersCount = useMemo(() => customers.filter(c => c.status === 'Ativo').length, [customers]);
+    const inactiveCustomersCount = useMemo(() => customers.filter(c => c.status !== 'Ativo').length, [customers]);
+
+    // Animated Tab Indicator
+    useEffect(() => {
+        let targetBtn = allTabRef.current;
+        if (activeTab === 'active') targetBtn = activeTabRef.current;
+        if (activeTab === 'inactive') targetBtn = inactiveTabRef.current;
+
+        if (targetBtn) {
+            setIndicatorStyle({
+                left: targetBtn.offsetLeft,
+                width: targetBtn.offsetWidth
+            });
+        }
+    }, [activeTab, customers.length, activeCustomersCount, inactiveCustomersCount]);
+
+    // Handle outside click for Actions Dropdown
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (actionsRef.current && !actionsRef.current.contains(event.target as Node)) {
+                setIsActionsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     const handleSort = (key: keyof Customer) => {
         let direction: 'asc' | 'desc' = 'asc';
@@ -111,8 +160,8 @@ export default function CustomersPage() {
     const renderSortIcon = (key: keyof Customer) => {
         if (sortConfig.key !== key) return <ArrowUpDown size={12} color="var(--text-muted)" />;
         return sortConfig.direction === 'asc'
-            ? <ArrowUp size={12} color="var(--accent-blue)" />
-            : <ArrowDown size={12} color="var(--accent-blue)" />;
+            ? <ArrowUp size={12} color="#f97316" />
+            : <ArrowDown size={12} color="#f97316" />;
     };
 
     const handleDelete = (id: string) => {
@@ -168,8 +217,6 @@ export default function CustomersPage() {
             }
 
             await customerService.update(selectedCustomerId, { standalone_debt: newStandaloneDebt });
-
-            // Recarregar clientes para recalcular totalDebt
             await loadCustomers();
 
             setIsDebtModalOpen(false);
@@ -182,11 +229,15 @@ export default function CustomersPage() {
     };
 
     const filteredCustomers = useMemo(() => {
-        let result = customers.filter(c =>
-            c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            c.document.includes(searchTerm)
-        );
+        let result = customers.filter(c => {
+            const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                c.document.includes(searchTerm);
+
+            if (activeTab === 'active') return matchesSearch && c.status === 'Ativo';
+            if (activeTab === 'inactive') return matchesSearch && c.status !== 'Ativo';
+            return matchesSearch;
+        });
 
         if (sortConfig.key) {
             result.sort((a, b) => {
@@ -202,17 +253,15 @@ export default function CustomersPage() {
         }
 
         return result;
-    }, [customers, searchTerm, sortConfig]);
+    }, [customers, searchTerm, activeTab, sortConfig]);
 
     const totalSpent = customers.reduce((acc, c) => acc + c.totalSpent, 0);
-    const activeCustomers = customers.filter(c => c.status === 'Ativo').length;
+    const totalDebt = customers.reduce((acc, c) => acc + (c.totalDebt || 0), 0);
 
     if (isLoading) {
         return (
             <AppLayout>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
-                    <p style={{ color: 'var(--text-muted)' }}>Carregando clientes...</p>
-                </div>
+                <LoadingBar />
             </AppLayout>
         );
     }
@@ -220,42 +269,268 @@ export default function CustomersPage() {
     return (
         <AppLayout>
             <div className="animate-fade-in">
-                {/* Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+                {/* KPI Metric Strip */}
+                <div style={{
+                    backgroundColor: 'var(--card-bg)',
+                    borderRadius: '16px',
+                    padding: '1.1rem 1.5rem',
+                    marginBottom: '1.25rem',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gap: '1.25rem',
+                    alignItems: 'center'
+                }}>
                     <div>
-                        <h1 style={{ fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '4px' }}>Gestão de Clientes</h1>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>Monitore o comportamento e gerencie sua base de clientes</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>TOTAL DE CLIENTES</span>
+                            <Users size={14} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>{customers.length}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>cadastrados</span>
+                        </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '1rem' }}>
-                        <button className="btn-action-outline" style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}>
-                            <Download size={18} /> Exportar
-                        </button>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem', cursor: 'pointer' }} onClick={() => setActiveTab('active')}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>CLIENTES ATIVOS</span>
+                            <UserCheck size={14} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>{activeCustomersCount}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                {customers.length > 0 ? ((activeCustomersCount / customers.length) * 100).toFixed(0) : 0}% da base
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>RECEITA TOTAL (LTV)</span>
+                            <DollarSign size={14} color="var(--text-muted)" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
+                                R$ {totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>TOTAL DEVEDOR</span>
+                            <Wallet size={14} color="#f59e0b" />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: '#f59e0b' }}>
+                                R$ {totalDebt.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Unified Toolbar Row (Tabs + Search + Orange Actions + Add Button) */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    marginBottom: '1.25rem'
+                }}>
+                    {/* Left: Tab Selector with Animated Orange Indicator */}
+                    <div style={{
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        backgroundColor: 'transparent',
+                        paddingBottom: '2px'
+                    }}>
                         <button
-                            className="btn-action-outline"
-                            style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}
-                            onClick={async () => {
-                                if (!confirm('Deseja recalcular as estatísticas de todos os clientes? Isso pode levar alguns segundos.')) return;
-                                try {
-                                    setIsLoading(true);
-                                    const customers = await customerService.getAll();
-                                    for (const customer of customers) {
-                                        await orderService.updateCustomerStats(customer.id);
-                                    }
-                                    await loadCustomers();
-                                    alert('Estatísticas atualizadas com sucesso!');
-                                } catch (error) {
-                                    console.error(error);
-                                    alert('Erro ao atualizar estatísticas');
-                                } finally {
-                                    setIsLoading(false);
-                                }
+                            ref={allTabRef}
+                            onClick={() => setActiveTab('all')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'all' ? 500 : 400,
+                                color: activeTab === 'all' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
                             }}
                         >
-                            <TrendingUp size={18} /> Recalcular
+                            Todos ({customers.length})
                         </button>
                         <button
+                            ref={activeTabRef}
+                            onClick={() => setActiveTab('active')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'active' ? 500 : 400,
+                                color: activeTab === 'active' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Ativos ({activeCustomersCount})
+                        </button>
+                        <button
+                            ref={inactiveTabRef}
+                            onClick={() => setActiveTab('inactive')}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: '0.5rem 0.85rem',
+                                fontSize: '13.5px',
+                                fontWeight: activeTab === 'inactive' ? 500 : 400,
+                                color: activeTab === 'inactive' ? '#ffffff' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                                transition: 'color 0.2s'
+                            }}
+                        >
+                            Inativos ({inactiveCustomersCount})
+                        </button>
+
+                        {/* Animated Orange Tab Indicator */}
+                        <div
+                            style={{
+                                position: 'absolute',
+                                bottom: 0,
+                                left: `${indicatorStyle.left}px`,
+                                width: `${indicatorStyle.width}px`,
+                                height: '2px',
+                                backgroundColor: '#f97316',
+                                borderRadius: '2px',
+                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                            }}
+                        />
+                    </div>
+
+                    {/* Center: Search Field */}
+                    <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                        <Search className="search-icon" size={20} />
+                        <input
+                            type="text"
+                            placeholder="Buscar cliente por nome, e-mail ou CPF/CNPJ..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="search-input-field"
+                        />
+                    </div>
+
+                    {/* Right: Actions Button + New Customer Button */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+                        {/* Orange Actions Dropdown */}
+                        <div ref={actionsRef} style={{ position: 'relative' }}>
+                            <button
+                                onClick={() => setIsActionsOpen(!isActionsOpen)}
+                                style={{
+                                    backgroundColor: 'transparent',
+                                    color: '#ffffff',
+                                    border: '1px solid #f97316',
+                                    borderRadius: '10px',
+                                    height: '42px',
+                                    padding: '0 1.1rem',
+                                    fontSize: '13.5px',
+                                    fontWeight: 500,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(249, 115, 22, 0.08)'}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            >
+                                <Zap size={16} color="#f97316" />
+                                <span>Ações</span>
+                                <ChevronDown size={14} color="#ffffff" style={{ transform: isActionsOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                            </button>
+
+                            {isActionsOpen && (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    right: 0,
+                                    backgroundColor: '#18181b',
+                                    borderRadius: '12px',
+                                    padding: '6px',
+                                    minWidth: '160px',
+                                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                                    zIndex: 100,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px'
+                                }}>
+                                    <button
+                                        onClick={() => setIsActionsOpen(false)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            background: 'none',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            textAlign: 'left'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                        <Download size={15} color="var(--text-muted)" />
+                                        <span>Exportar</span>
+                                    </button>
+                                    <button
+                                        onClick={async () => {
+                                            setIsActionsOpen(false);
+                                            if (!confirm('Deseja recalcular estatísticas de todos os clientes?')) return;
+                                            try {
+                                                setIsLoading(true);
+                                                const custs = await customerService.getAll();
+                                                for (const c of custs) {
+                                                    await orderService.updateCustomerStats(c.id);
+                                                }
+                                                await loadCustomers();
+                                            } catch (err) {
+                                                console.error(err);
+                                            } finally {
+                                                setIsLoading(false);
+                                            }
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            background: 'none',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '13px',
+                                            cursor: 'pointer',
+                                            textAlign: 'left'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                        <TrendingUp size={15} color="var(--text-muted)" />
+                                        <span>Recalcular</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <button
                             className="btn-add-product"
-                            style={{ padding: '0.625rem 1.25rem', fontSize: '14px' }}
                             onClick={() => router.push('/customers/new')}
                         >
                             <Plus size={18} /> Novo Cliente
@@ -263,125 +538,44 @@ export default function CustomersPage() {
                     </div>
                 </div>
 
-                {/* KPIs Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                    <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>Visão Geral</h2>
-                    <div style={{ width: '160px' }}>
-                        <CustomDropdown
-                            value={kpiPeriod}
-                            onChange={setKpiPeriod}
-                            options={[
-                                { label: 'Últimos 7 dias', value: '7' },
-                                { label: 'Últimos 30 dias', value: '30' },
-                                { label: 'Últimos 90 dias', value: '90' },
-                                { label: 'Todo o período', value: 'all' }
-                            ]}
-                        />
-                    </div>
-                </div>
-
-                {/* KPIs Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '2.5rem' }}>
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>TOTAL DE CLIENTES</p>
-                            <Users size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0 }}>{customers.length}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 600, display: 'flex', alignItems: 'center' }}>
-                                <TrendingUp size={10} /> +12 este mês
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>CLIENTES ATIVOS</p>
-                            <UserCheck size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0 }}>{activeCustomers}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{((activeCustomers / customers.length) * 100).toFixed(1)}% da base</span>
-                        </div>
-                    </div>
-
-                    <div className="card stat-card-premium">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                            <p className="label" style={{ margin: 0, fontSize: '10px', letterSpacing: '0.05em' }}>RECEITA TOTAL (LTV)</p>
-                            <DollarSign size={14} color="var(--text-muted)" />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                            <h2 style={{ fontSize: '22px', fontWeight: 800, margin: 0 }}>R$ {totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h2>
-                            <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 600 }}>Ticket Médio: R$ {(totalSpent / customers.length).toFixed(2)}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filters Section */}
-                <div className="filters-container">
-                    <div className="search-wrapper" style={{ maxWidth: '400px' }}>
-                        <Search size={18} className="search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Buscar por nome, e-mail ou documento..."
-                            className="search-input-field"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                </div>
-
                 {/* Table Section */}
-                <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Lista de Clientes</h3>
-                    <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{filteredCustomers.length} clientes encontrados</p>
-                </div>
-
                 <div className="table-wrapper">
                     <table className="products-table">
                         <thead>
                             <tr>
                                 <th onClick={() => handleSort('name')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        CLIENTE
-                                        {renderSortIcon('name')}
+                                    <div className="sortable-header">
+                                        CLIENTE {renderSortIcon('name')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('document')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        DOCUMENTO
-                                        {renderSortIcon('document')}
+                                    <div className="sortable-header">
+                                        DOCUMENTO {renderSortIcon('document')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('type')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        TIPO
-                                        {renderSortIcon('type')}
+                                    <div className="sortable-header">
+                                        TIPO {renderSortIcon('type')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('totalOrders')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        PEDIDOS
-                                        {renderSortIcon('totalOrders')}
+                                    <div className="sortable-header">
+                                        PEDIDOS {renderSortIcon('totalOrders')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('totalSpent')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        TOTAL GASTO
-                                        {renderSortIcon('totalSpent')}
+                                    <div className="sortable-header">
+                                        TOTAL GASTO {renderSortIcon('totalSpent')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('totalDebt')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        TOTAL DEVEDOR
-                                        {renderSortIcon('totalDebt')}
+                                    <div className="sortable-header">
+                                        TOTAL DEVEDOR {renderSortIcon('totalDebt')}
                                     </div>
                                 </th>
                                 <th onClick={() => handleSort('totalOverdue')} style={{ cursor: 'pointer' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        TOTAL ATRASADO
-                                        {renderSortIcon('totalOverdue')}
+                                    <div className="sortable-header">
+                                        TOTAL ATRASADO {renderSortIcon('totalOverdue')}
                                     </div>
                                 </th>
                                 <th>STATUS</th>
@@ -396,25 +590,25 @@ export default function CustomersPage() {
                                     style={{ cursor: 'pointer' }}
                                 >
                                     <td>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                            <div style={{ width: '40px', height: '40px', borderRadius: '10px', overflow: 'hidden', background: 'var(--border)', border: '1px solid var(--border)' }}>
-                                                <img src={customer.avatar || `https://ui-avatars.com/api/?name=${customer.name}`} alt={customer.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                            <div style={{ width: '36px', height: '36px', borderRadius: '10px', overflow: 'hidden', backgroundColor: 'rgba(255, 255, 255, 0.05)' }}>
+                                                <img src={customer.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(customer.name)}&background=222&color=fff`} alt={customer.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                             </div>
                                             <div>
-                                                <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{customer.name}</span>
+                                                <span style={{ fontWeight: 500, fontSize: '14px', color: 'var(--text-primary)', display: 'block' }}>{customer.name}</span>
                                                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{customer.email}</span>
                                             </div>
                                         </div>
                                     </td>
                                     <td>
-                                        <span style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '13px' }}>{customer.document}</span>
+                                        <span style={{ color: 'var(--text-secondary)', fontWeight: 400, fontSize: '13px' }}>{customer.document}</span>
                                     </td>
                                     <td>
                                         <span style={{
                                             padding: '2px 6px',
                                             borderRadius: '4px',
                                             fontSize: '10px',
-                                            fontWeight: 800,
+                                            fontWeight: 600,
                                             backgroundColor: customer.type === 'PJ' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(168, 85, 247, 0.1)',
                                             color: customer.type === 'PJ' ? '#3b82f6' : '#a855f7'
                                         }}>
@@ -422,18 +616,18 @@ export default function CustomersPage() {
                                         </span>
                                     </td>
                                     <td>
-                                        <span style={{ fontWeight: 600, fontSize: '14px' }}>{customer.totalOrders}</span>
+                                        <span style={{ fontWeight: 400, fontSize: '14px' }}>{customer.totalOrders}</span>
                                     </td>
                                     <td>
-                                        <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '14px' }}>R$ {customer.totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                                        <span style={{ color: 'var(--text-primary)', fontWeight: 500, fontSize: '14px' }}>R$ {customer.totalSpent.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                                     </td>
                                     <td>
-                                        <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '14px' }}>
+                                        <span style={{ color: (customer.totalDebt || 0) > 0 ? '#f59e0b' : 'var(--text-muted)', fontWeight: (customer.totalDebt || 0) > 0 ? 500 : 400, fontSize: '14px' }}>
                                             R$ {(customer.totalDebt || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                         </span>
                                     </td>
                                     <td>
-                                        <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '14px' }}>
+                                        <span style={{ color: (customer.totalOverdue || 0) > 0 ? '#ef4444' : 'var(--text-muted)', fontWeight: (customer.totalOverdue || 0) > 0 ? 500 : 400, fontSize: '14px' }}>
                                             R$ {(customer.totalOverdue || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                         </span>
                                     </td>
@@ -444,82 +638,13 @@ export default function CustomersPage() {
                                     </td>
                                     <td onClick={(e) => e.stopPropagation()}>
                                         <div className="actions-cell">
-                                            <button className="icon-btn" title="Ver Detalhes" onClick={() => router.push(`/customers/${customer.id}`)}>
-                                                <Eye size={16} />
+                                            <button
+                                                className="icon-btn"
+                                                title="Mais opções"
+                                                onClick={(e) => handleOpenRowMenu(customer.id, e)}
+                                            >
+                                                <MoreVertical size={16} color="var(--text-muted)" />
                                             </button>
-                                            <button className="icon-btn" title="Excluir" onClick={() => handleDelete(customer.id)}>
-                                                <Trash2 size={16} />
-                                            </button>
-                                            <div style={{ position: 'relative' }}>
-                                                <button
-                                                    className="icon-btn"
-                                                    title="Mais opções"
-                                                    onClick={() => setOpenDropdownId(openDropdownId === customer.id ? null : customer.id)}
-                                                >
-                                                    <MoreHorizontal size={16} />
-                                                </button>
-                                                {openDropdownId === customer.id && (
-                                                    <div style={{
-                                                        position: 'absolute',
-                                                        right: 0,
-                                                        top: '100%',
-                                                        marginTop: '4px',
-                                                        backgroundColor: 'var(--card-bg)',
-                                                        border: '1px solid var(--border)',
-                                                        borderRadius: '8px',
-                                                        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                                                        zIndex: 1000,
-                                                        minWidth: '180px',
-                                                        overflow: 'hidden'
-                                                    }}>
-                                                        <button
-                                                            onClick={() => handleAddDebt(customer.id)}
-                                                            style={{
-                                                                width: '100%',
-                                                                padding: '0.75rem 1rem',
-                                                                background: 'transparent',
-                                                                border: 'none',
-                                                                color: 'var(--text-primary)',
-                                                                fontSize: '13px',
-                                                                fontWeight: 500,
-                                                                textAlign: 'left',
-                                                                cursor: 'pointer',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '0.5rem',
-                                                                transition: 'background 0.2s'
-                                                            }}
-                                                            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-                                                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                                        >
-                                                            <Plus size={14} /> Adicionar Dívida
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleSubtractDebt(customer.id)}
-                                                            style={{
-                                                                width: '100%',
-                                                                padding: '0.75rem 1rem',
-                                                                background: 'transparent',
-                                                                border: 'none',
-                                                                borderTop: '1px solid var(--border)',
-                                                                color: 'var(--text-primary)',
-                                                                fontSize: '13px',
-                                                                fontWeight: 500,
-                                                                textAlign: 'left',
-                                                                cursor: 'pointer',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '0.5rem',
-                                                                transition: 'background 0.2s'
-                                                            }}
-                                                            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-                                                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                                                        >
-                                                            <DollarSign size={14} /> Abater Dívida
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -528,20 +653,154 @@ export default function CustomersPage() {
                     </table>
                 </div>
 
+                {/* Row Actions Portal Menu */}
+                {rowMenu && typeof document !== 'undefined' && createPortal(
+                    <div
+                        className="modal-backdrop-animate-in"
+                        style={{
+                            position: 'fixed',
+                            top: `${rowMenu.top}px`,
+                            left: `${rowMenu.left}px`,
+                            backgroundColor: '#18181b',
+                            borderRadius: '12px',
+                            padding: '6px',
+                            minWidth: '170px',
+                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                            border: 'none',
+                            zIndex: 99999,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            onClick={() => {
+                                const id = rowMenu.customerId;
+                                setRowMenu(null);
+                                router.push(`/customers/${id}`);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: 'var(--text-primary)',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <Eye size={15} color="#f97316" />
+                            <span>Ver Detalhes</span>
+                        </button>
+
+                        <button
+                            onClick={() => {
+                                const id = rowMenu.customerId;
+                                setRowMenu(null);
+                                handleAddDebt(id);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: 'var(--text-primary)',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <Plus size={15} color="#f97316" />
+                            <span>Adicionar Dívida</span>
+                        </button>
+
+                        <button
+                            onClick={() => {
+                                const id = rowMenu.customerId;
+                                setRowMenu(null);
+                                handleSubtractDebt(id);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: 'var(--text-primary)',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <DollarSign size={15} color="#22c55e" />
+                            <span>Abater Dívida</span>
+                        </button>
+
+                        <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '2px 0' }} />
+
+                        <button
+                            onClick={() => {
+                                const id = rowMenu.customerId;
+                                setRowMenu(null);
+                                handleDelete(id);
+                            }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                width: '100%',
+                                padding: '8px 12px',
+                                background: 'none',
+                                border: 'none',
+                                borderRadius: '8px',
+                                color: '#ef4444',
+                                fontSize: '13px',
+                                cursor: 'pointer',
+                                textAlign: 'left'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                            <Trash2 size={15} color="#ef4444" />
+                            <span>Excluir</span>
+                        </button>
+                    </div>,
+                    document.body
+                )}
+
                 <ConfirmModal
                     isOpen={isConfirmOpen}
                     onClose={() => setIsConfirmOpen(false)}
                     onConfirm={confirmDelete}
                     title="Excluir Cliente"
-                    message="Tem certeza que deseja excluir este cliente? Todos os dados históricos e pedidos associados serão mantidos no sistema, mas o cliente não poderá mais realizar novas compras."
+                    message="Tem certeza que deseja excluir este cliente? Todos os dados históricos e pedidos associados serão mantidos no sistema."
                 />
 
                 {/* Debt Management Modal */}
                 {isDebtModalOpen && (
-                    <div className="overlay" onClick={() => setIsDebtModalOpen(false)}>
-                        <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '450px' }}>
+                    <div className="overlay modal-backdrop-animate-in" onClick={() => setIsDebtModalOpen(false)}>
+                        <div className="modal-content modal-content-animate-in" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '450px', backgroundColor: '#131315', borderRadius: '16px', border: 'none' }}>
                             <div style={{ marginBottom: '1.5rem' }}>
-                                <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '0.5rem' }}>
+                                <h3 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
                                     {debtModalType === 'add' ? 'Adicionar Dívida' : 'Abater Dívida'}
                                 </h3>
                                 <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -552,19 +811,19 @@ export default function CustomersPage() {
                             </div>
 
                             <div style={{ marginBottom: '1.5rem' }}>
-                                <label className="label" style={{ marginBottom: '0.5rem', display: 'block' }}>
+                                <label className="label" style={{ marginBottom: '0.5rem', display: 'block', fontSize: '12px' }}>
                                     Valor (R$)
                                 </label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     min="0"
-                                    className="input"
+                                    className="search-input-field"
                                     value={debtAmount}
                                     onChange={(e) => setDebtAmount(e.target.value)}
                                     placeholder="0,00"
                                     autoFocus
-                                    style={{ width: '100%' }}
+                                    style={{ width: '100%', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '10px', padding: '0.75rem 1rem' }}
                                 />
                             </div>
 
@@ -572,14 +831,14 @@ export default function CustomersPage() {
                                 <button
                                     onClick={() => setIsDebtModalOpen(false)}
                                     className="btn-action-outline"
-                                    style={{ padding: '0.625rem 1.25rem' }}
+                                    style={{ height: '42px', padding: '0 1.25rem' }}
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     onClick={confirmDebtOperation}
                                     className="btn-add-product"
-                                    style={{ padding: '0.625rem 1.25rem' }}
+                                    style={{ height: '42px', padding: '0 1.25rem' }}
                                 >
                                     {debtModalType === 'add' ? 'Adicionar' : 'Abater'}
                                 </button>
@@ -588,6 +847,6 @@ export default function CustomersPage() {
                     </div>
                 )}
             </div>
-        </AppLayout >
+        </AppLayout>
     );
 }
