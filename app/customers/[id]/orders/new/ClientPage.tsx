@@ -99,7 +99,9 @@ export default function NewCustomerOrderClientPage() {
     }, [customerId]);
 
     const [activeTab, setActiveTab] = useState<SaleTab>('products');
+    const [summaryTab, setSummaryTab] = useState<'summary' | 'payment'>('summary');
     const [isPaymentPopoverOpen, setIsPaymentPopoverOpen] = useState(false);
+    const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
     const paymentPopoverRef = useRef<HTMLDivElement>(null);
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
@@ -133,7 +135,6 @@ export default function NewCustomerOrderClientPage() {
 
     useEffect(() => {
         let targetBtn = productsTabRef.current;
-        if (activeTab === 'payment') targetBtn = paymentTabRef.current;
         if (activeTab === 'review') targetBtn = reviewTabRef.current;
 
         if (targetBtn) {
@@ -385,99 +386,10 @@ export default function NewCustomerOrderClientPage() {
                     </div>
                 )}
 
-                {/* Tabs Bar with Animated Orange Indicator */}
-                <div style={{
-                    position: 'relative',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '1.75rem',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-                    paddingBottom: '6px'
-                }}>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <button
-                            ref={productsTabRef}
-                            onClick={() => setActiveTab('products')}
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                padding: '0.6rem 1rem',
-                                fontSize: '13.5px',
-                                fontWeight: activeTab === 'products' ? 500 : 400,
-                                color: activeTab === 'products' ? '#ffffff' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                transition: 'color 0.2s'
-                            }}
-                        >
-                            <Package size={16} /> 1. Seleção de Produtos
-                        </button>
-
-                        <button
-                            ref={paymentTabRef}
-                            onClick={() => setActiveTab('payment')}
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                padding: '0.6rem 1rem',
-                                fontSize: '13.5px',
-                                fontWeight: activeTab === 'payment' ? 500 : 400,
-                                color: activeTab === 'payment' ? '#ffffff' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                transition: 'color 0.2s'
-                            }}
-                        >
-                            <CreditCard size={16} /> 2. Pagamento e Status
-                        </button>
-
-                        <button
-                            ref={reviewTabRef}
-                            onClick={() => setActiveTab('review')}
-                            disabled={selectedItems.length === 0}
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                padding: '0.6rem 1rem',
-                                fontSize: '13.5px',
-                                fontWeight: activeTab === 'review' ? 500 : 400,
-                                color: activeTab === 'review' ? '#ffffff' : 'var(--text-muted)',
-                                cursor: selectedItems.length === 0 ? 'not-allowed' : 'pointer',
-                                opacity: selectedItems.length === 0 ? 0.5 : 1,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                transition: 'color 0.2s'
-                            }}
-                        >
-                            <FileText size={16} /> 3. Revisão Final
-                        </button>
-
-                        {/* Sliding Orange Indicator */}
-                        <div
-                            style={{
-                                position: 'absolute',
-                                bottom: '-6px',
-                                left: `${indicatorStyle.left}px`,
-                                width: `${indicatorStyle.width}px`,
-                                height: '2px',
-                                backgroundColor: '#f97316',
-                                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
-                            }}
-                        />
-                    </div>
-                </div>
-
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '2rem' }}>
                     {/* Main Content Area */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                        {activeTab === 'products' && (
-                            <div className="product-list-container" style={{ padding: 0, background: 'transparent' }}>
+                        <div className="product-list-container" style={{ padding: 0, background: 'transparent' }}>
                                 {/* Filters Section - Search + Filtrar Button */}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem', width: '100%' }}>
                                     <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
@@ -653,494 +565,382 @@ export default function NewCustomerOrderClientPage() {
                                     </table>
                                 </div>
                             </div>
-                        )}
+                        </div>
 
-                        {activeTab === 'payment' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                <div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3rem' }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                            <div ref={paymentPopoverRef} style={{ position: 'relative' }}>
-                                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                                    Forma de Pagamento
-                                                </label>
-                                                <div
-                                                    onClick={() => setIsPaymentPopoverOpen(!isPaymentPopoverOpen)}
-                                                    style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'space-between',
-                                                        padding: '0.75rem 1rem',
-                                                        borderRadius: '12px',
-                                                        border: '1px solid',
-                                                        borderColor: isPaymentPopoverOpen ? '#f97316' : 'rgba(255, 255, 255, 0.1)',
-                                                        background: 'rgba(255, 255, 255, 0.03)',
-                                                        cursor: 'pointer',
-                                                        transition: 'all 0.2s ease'
-                                                    }}
-                                                    onMouseEnter={(e) => {
-                                                        if (!isPaymentPopoverOpen) e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.2)';
-                                                    }}
-                                                    onMouseLeave={(e) => {
-                                                        if (!isPaymentPopoverOpen) e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                                                    }}
-                                                >
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(249, 115, 22, 0.1)', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                            {getPaymentMethodIcon(paymentMethod)}
-                                                        </div>
-                                                        <div>
-                                                            <p style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)' }}>{paymentMethod}</p>
-                                                            <p style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Clique para alterar a opção</p>
-                                                        </div>
-                                                    </div>
-                                                    <ChevronRight size={18} color="var(--text-muted)" style={{ transform: isPaymentPopoverOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
+                    {/* Right Sidebar: Summary & Payment Options */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                        <div style={{
+                            position: 'sticky',
+                            top: '1.5rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '1.25rem',
+                            borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
+                            paddingLeft: '1.5rem',
+                            minHeight: '440px'
+                        }}>
+                            {/* Internal Card Tabs: Resumo | Pagamento */}
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: '4px',
+                                padding: '4px',
+                                background: 'rgba(255, 255, 255, 0.03)',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(255, 255, 255, 0.06)'
+                            }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSummaryTab('summary')}
+                                    style={{
+                                        padding: '8px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: summaryTab === 'summary' ? 'rgba(249, 115, 22, 0.15)' : 'transparent',
+                                        color: summaryTab === 'summary' ? '#f97316' : 'var(--text-muted)',
+                                        fontSize: '12.5px',
+                                        fontWeight: summaryTab === 'summary' ? 700 : 500,
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '6px',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    <ShoppingCart size={15} /> Resumo
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setSummaryTab('payment')}
+                                    style={{
+                                        padding: '8px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: summaryTab === 'payment' ? 'rgba(249, 115, 22, 0.15)' : 'transparent',
+                                        color: summaryTab === 'payment' ? '#f97316' : 'var(--text-muted)',
+                                        fontSize: '12.5px',
+                                        fontWeight: summaryTab === 'payment' ? 700 : 500,
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '6px',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    <CreditCard size={15} /> Pagamento
+                                </button>
+                            </div>
+
+                            {summaryTab === 'summary' ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                    {/* Totals */}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: 'var(--text-secondary)' }}>
+                                            <span>Subtotal</span>
+                                            <span>R$ {subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                        </div>
+                                        {interestAmount > 0 && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: '#f59e0b' }}>
+                                                <span>Juros ({interestRate}%)</span>
+                                                <span>R$ {interestAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                            </div>
+                                        )}
+                                        <div style={{ height: '1px', background: 'rgba(255,255,255,0.06)', margin: '0.2rem 0' }} />
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                                            <span style={{ fontSize: '15px', fontWeight: 700 }}>Total</span>
+                                            <span style={{ fontSize: '22px', fontWeight: 800, color: '#f97316' }}>R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Selected Items Counter */}
+                                    <div style={{ padding: '0.75rem 0.85rem', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Itens Selecionados</span>
+                                            <span style={{ fontSize: '12px', fontWeight: 700 }}>{selectedItems.length}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Qtd. Total</span>
+                                            <span style={{ fontSize: '12px', fontWeight: 700 }}>{selectedItems.reduce((acc, i) => acc + i.quantity, 0)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                /* Payment Options Tab Content */
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+                                    {/* Forma de Pagamento */}
+                                    <div ref={paymentPopoverRef} style={{ position: 'relative' }}>
+                                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                            Forma de Pagamento
+                                        </label>
+                                        <div
+                                            onClick={() => setIsPaymentPopoverOpen(!isPaymentPopoverOpen)}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                padding: '0.65rem 0.85rem',
+                                                borderRadius: '10px',
+                                                border: '1px solid',
+                                                borderColor: isPaymentPopoverOpen ? '#f97316' : 'rgba(255, 255, 255, 0.1)',
+                                                background: 'rgba(255, 255, 255, 0.03)',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.2s ease'
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                                <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(249, 115, 22, 0.1)', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                    {getPaymentMethodIcon(paymentMethod)}
                                                 </div>
-
-                                                {/* Popover Options Menu */}
-                                                {isPaymentPopoverOpen && (
-                                                    <div
-                                                        className="animate-fade-in"
-                                                        style={{
-                                                            position: 'absolute',
-                                                            top: 'calc(100% + 6px)',
-                                                            left: 0,
-                                                            width: '100%',
-                                                            backgroundColor: '#18181b',
-                                                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                                                            borderRadius: '14px',
-                                                            padding: '6px',
-                                                            boxShadow: '0 20px 40px -10px rgba(0,0,0,0.6)',
-                                                            zIndex: 50,
-                                                            display: 'flex',
-                                                            flexDirection: 'column',
-                                                            gap: '4px'
-                                                        }}
-                                                    >
-                                                        {[
-                                                            { label: 'Cartão de Crédito', value: 'Cartão de Crédito', icon: <CreditCard size={18} />, description: 'À vista ou parcelado' },
-                                                            { label: 'Cartão de Débito', value: 'Cartão de Débito', icon: <CreditCard size={18} />, description: 'Pagamento à vista no cartão' },
-                                                            { label: 'Pix', value: 'Pix', icon: <Zap size={18} />, description: 'Pagamento instantâneo' },
-                                                            { label: 'Boleto Bancário', value: 'Boleto Bancário', icon: <FileText size={18} />, description: 'Faturamento via boleto' },
-                                                            { label: 'Dinheiro', value: 'Dinheiro', icon: <Banknote size={18} />, description: 'Pagamento em espécie' },
-                                                            { label: 'Crediário', value: 'Crediário', icon: <Calendar size={18} />, description: 'Crediário próprio da loja' },
-                                                        ].map(option => {
-                                                            const isSelected = paymentMethod === option.value;
-                                                            return (
-                                                                <div
-                                                                    key={option.value}
-                                                                    onClick={() => {
-                                                                        setPaymentMethod(option.value);
-                                                                        if (['Pix', 'Dinheiro', 'Cartão de Débito'].includes(option.value)) {
-                                                                            setInstallments(1);
-                                                                        }
-                                                                        setIsPaymentPopoverOpen(false);
-                                                                    }}
-                                                                    style={{
-                                                                        padding: '8px 10px',
-                                                                        borderRadius: '10px',
-                                                                        background: isSelected ? 'rgba(249, 115, 22, 0.1)' : 'transparent',
-                                                                        cursor: 'pointer',
-                                                                        display: 'flex',
-                                                                        alignItems: 'center',
-                                                                        justifyContent: 'space-between',
-                                                                        transition: 'all 0.15s ease'
-                                                                    }}
-                                                                    onMouseEnter={(e) => {
-                                                                        if (!isSelected) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
-                                                                    }}
-                                                                    onMouseLeave={(e) => {
-                                                                        if (!isSelected) e.currentTarget.style.background = 'transparent';
-                                                                    }}
-                                                                >
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                                        <div style={{
-                                                                            width: '32px',
-                                                                            height: '32px',
-                                                                            borderRadius: '8px',
-                                                                            background: isSelected ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.05)',
-                                                                            color: isSelected ? '#f97316' : 'var(--text-secondary)',
-                                                                            display: 'flex',
-                                                                            alignItems: 'center',
-                                                                            justifyContent: 'center'
-                                                                        }}>
-                                                                            {option.icon}
-                                                                        </div>
-                                                                        <div>
-                                                                            <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{option.label}</p>
-                                                                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>{option.description}</p>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    {isSelected && (
-                                                                        <Check size={16} color="#f97316" />
-                                                                    )}
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                )}
+                                                <div>
+                                                    <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{paymentMethod}</p>
+                                                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>Clique para alterar</p>
+                                                </div>
                                             </div>
-
-                                            <div>
-                                                {['Cartão de Crédito', 'Boleto Bancário', 'Crediário'].includes(paymentMethod) && (
-                                                    <div>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                                                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', margin: 0 }}>Parcelamento e Juros</label>
-                                                            <button
-                                                                onClick={handleSaveSettings}
-                                                                style={{
-                                                                    fontSize: '10px',
-                                                                    background: 'none',
-                                                                    border: 'none',
-                                                                    color: saveInterestSettings ? 'var(--accent-green)' : 'var(--accent-blue)',
-                                                                    cursor: 'pointer',
-                                                                    fontWeight: 700,
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '4px'
-                                                                }}
-                                                            >
-                                                                {saveInterestSettings ? <CheckCircle2 size={12} /> : <Settings size={12} />}
-                                                                {saveInterestSettings ? 'Configurações Salvas!' : 'Salvar como Padrão'}
-                                                            </button>
-                                                        </div>
-
-                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                                                                    <button onClick={() => setInstallments(Math.max(1, installments - 1))} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><Minus size={16} /></button>
-                                                                    <span style={{ fontSize: '16px', fontWeight: 700, minWidth: '30px', textAlign: 'center' }}>{installments}x</span>
-                                                                    <button onClick={() => setInstallments(installments + 1)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><Plus size={16} /></button>
-                                                                </div>
-                                                                <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                                                                    Parcelas de <strong style={{ color: 'var(--text-primary)' }}>R$ {(total / installments).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                                                                </span>
-                                                            </div>
-
-                                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                                                                <div>
-                                                                    <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>Juros a partir de</label>
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                                        <input
-                                                                            type="number"
-                                                                            value={interestThreshold}
-                                                                            onChange={(e) => {
-                                                                                const val = e.target.value;
-                                                                                setInterestThreshold(val === '' ? '' : Math.max(1, parseInt(val) || 1));
-                                                                            }}
-                                                                            style={{ width: '60px', padding: '8px', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(255,255,255,0.05)', color: 'white', textAlign: 'center' }}
-                                                                        />
-                                                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>parcelas</span>
-                                                                    </div>
-                                                                </div>
-                                                                <div>
-                                                                    <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>Taxa de Juros (%)</label>
-                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                                        <input
-                                                                            type="number"
-                                                                            step="0.1"
-                                                                            value={interestRate}
-                                                                            onChange={(e) => {
-                                                                                const val = e.target.value;
-                                                                                setInterestRate(val === '' ? '' : Math.max(0, parseFloat(val) || 0));
-                                                                            }}
-                                                                            style={{ width: '80px', padding: '8px', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(255,255,255,0.05)', color: 'white', textAlign: 'center' }}
-                                                                        />
-                                                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>% total</span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-                                                            {installments > 1 && (
-                                                                <div>
-                                                                    <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase' }}>Intervalo entre Parcelas</label>
-                                                                    <div style={{ display: 'flex', gap: '0.75rem' }}>
-                                                                        {[7, 15, 30].map(days => (
-                                                                            <button
-                                                                                key={days}
-                                                                                onClick={() => setInstallmentInterval(days)}
-                                                                                style={{
-                                                                                    flex: 1,
-                                                                                    padding: '0.75rem',
-                                                                                    borderRadius: '10px',
-                                                                                    border: '1px solid',
-                                                                                    borderColor: installmentInterval === days ? 'var(--accent-blue)' : 'var(--border)',
-                                                                                    background: installmentInterval === days ? 'rgba(59, 130, 246, 0.05)' : 'rgba(255,255,255,0.02)',
-                                                                                    color: installmentInterval === days ? 'var(--accent-blue)' : 'var(--text-secondary)',
-                                                                                    fontSize: '12px',
-                                                                                    fontWeight: 700,
-                                                                                    cursor: 'pointer',
-                                                                                    transition: 'all 0.2s ease'
-                                                                                }}
-                                                                            >
-                                                                                {days} Dias
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
+                                            <ChevronRight size={16} color="var(--text-muted)" style={{ transform: isPaymentPopoverOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }} />
                                         </div>
 
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase' }}>Status Inicial</label>
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                                                    {['Pendente', 'Pago'].map(status => (
-                                                        <button
-                                                            key={status}
-                                                            onClick={() => setPaymentStatus(status)}
+                                        {/* Popover Options Menu */}
+                                        {isPaymentPopoverOpen && (
+                                            <div
+                                                className="animate-fade-in"
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: 'calc(100% + 6px)',
+                                                    left: 0,
+                                                    width: '100%',
+                                                    backgroundColor: '#18181b',
+                                                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                                                    borderRadius: '12px',
+                                                    padding: '4px',
+                                                    boxShadow: '0 20px 40px -10px rgba(0,0,0,0.6)',
+                                                    zIndex: 50,
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '2px'
+                                                }}
+                                            >
+                                                {[
+                                                    { label: 'Cartão de Crédito', value: 'Cartão de Crédito', icon: <CreditCard size={16} /> },
+                                                    { label: 'Cartão de Débito', value: 'Cartão de Débito', icon: <CreditCard size={16} /> },
+                                                    { label: 'Pix', value: 'Pix', icon: <Zap size={16} /> },
+                                                    { label: 'Boleto Bancário', value: 'Boleto Bancário', icon: <FileText size={16} /> },
+                                                    { label: 'Dinheiro', value: 'Dinheiro', icon: <Banknote size={16} /> },
+                                                    { label: 'Crediário', value: 'Crediário', icon: <Calendar size={16} /> },
+                                                ].map(option => {
+                                                    const isSelected = paymentMethod === option.value;
+                                                    return (
+                                                        <div
+                                                            key={option.value}
+                                                            onClick={() => {
+                                                                setPaymentMethod(option.value);
+                                                                if (['Pix', 'Dinheiro', 'Cartão de Débito'].includes(option.value)) {
+                                                                    setInstallments(1);
+                                                                }
+                                                                setIsPaymentPopoverOpen(false);
+                                                            }}
                                                             style={{
-                                                                padding: '0.875rem',
-                                                                borderRadius: '12px',
-                                                                border: '1px solid',
-                                                                borderColor: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'var(--border)',
-                                                                background: paymentStatus === status ? (status === 'Pago' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(245, 158, 11, 0.05)') : 'rgba(255,255,255,0.02)',
-                                                                color: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'var(--text-secondary)',
-                                                                fontSize: '13px',
-                                                                fontWeight: 600,
+                                                                padding: '8px 10px',
+                                                                borderRadius: '8px',
+                                                                background: isSelected ? 'rgba(249, 115, 22, 0.1)' : 'transparent',
                                                                 cursor: 'pointer',
-                                                                textAlign: 'left',
                                                                 display: 'flex',
                                                                 alignItems: 'center',
-                                                                gap: '10px',
-                                                                transition: 'all 0.2s ease'
+                                                                justifyContent: 'space-between',
+                                                                transition: 'all 0.15s ease'
                                                             }}
                                                         >
-                                                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'var(--border)' }} />
-                                                            {status}
-                                                        </button>
-                                                    ))}
-                                                </div>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                                <div style={{
+                                                                    width: '28px',
+                                                                    height: '28px',
+                                                                    borderRadius: '6px',
+                                                                    background: isSelected ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                                                                    color: isSelected ? '#f97316' : 'var(--text-secondary)',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center'
+                                                                }}>
+                                                                    {option.icon}
+                                                                </div>
+                                                                <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>{option.label}</span>
+                                                            </div>
+
+                                                            {isSelected && (
+                                                                <Check size={14} color="#f97316" />
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
-
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase' }}>Data da 1ª Parcela / Vencimento</label>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                                    <div style={{ position: 'relative', width: '100%', height: '45px', borderRadius: '12px', border: '1px solid var(--border)', background: 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', padding: '0 12px', cursor: 'pointer', overflow: 'hidden' }}>
-                                                        <span style={{ color: 'white', fontSize: '14px' }}>{dueDate ? new Date(dueDate + 'T12:00:00').toLocaleDateString('pt-BR') : 'Selecionar data'}</span>
-                                                        <input
-                                                            type="date"
-                                                            value={dueDate}
-                                                            onChange={(e) => setDueDate(e.target.value)}
-                                                            style={{
-                                                                position: 'absolute',
-                                                                top: 0,
-                                                                left: 0,
-                                                                width: '100%',
-                                                                height: '100%',
-                                                                opacity: 0,
-                                                                cursor: 'pointer',
-                                                                zIndex: 2
-                                                            }}
-                                                        />
-                                                    </div>
-                                                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                                        {[
-                                                            { label: 'Hoje', days: 0 },
-                                                            { label: 'Amanhã', days: 1 },
-                                                            { label: '7 Dias', days: 7 },
-                                                            { label: '15 Dias', days: 15 },
-                                                            { label: '30 Dias', days: 30 },
-                                                        ].map(preset => (
-                                                            <button
-                                                                key={preset.label}
-                                                                onClick={() => {
-                                                                    const d = new Date();
-                                                                    d.setDate(d.getDate() + preset.days);
-                                                                    setDueDate(d.toISOString().split('T')[0]);
-                                                                }}
-                                                                style={{
-                                                                    padding: '6px 12px',
-                                                                    borderRadius: '8px',
-                                                                    border: '1px solid var(--border)',
-                                                                    background: 'rgba(255,255,255,0.05)',
-                                                                    color: 'var(--text-secondary)',
-                                                                    fontSize: '11px',
-                                                                    fontWeight: 700,
-                                                                    cursor: 'pointer',
-                                                                    textTransform: 'uppercase'
-                                                                }}
-                                                            >
-                                                                {preset.label}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        )}
                                     </div>
-                                </div>
 
-                                {paymentStatus === 'Pendente' && new Date(dueDate) < new Date(new Date().setHours(0, 0, 0, 0)) && (
-                                    <div style={{ padding: '1.5rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '16px', border: '1px solid rgba(239, 68, 68, 0.2)', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                        <AlertCircle size={24} color="#ef4444" />
-                                        <div>
-                                            <p style={{ color: '#ef4444', fontWeight: 700, fontSize: '14px' }}>Atenção: Pagamento Atrasado</p>
-                                            <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '2px' }}>A data de vencimento selecionada já passou. O pedido será registrado como "Atrasado".</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {activeTab === 'review' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                                <div className="card">
-                                    <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '1.5rem' }}>Revisão do Pedido</h3>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                        {selectedItems.map(item => (
-                                            <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                    <div style={{ width: '40px', height: '40px', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.05)' }}>
-                                                        {item.product.image ? (
-                                                            <img src={item.product.image} alt={item.product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                        ) : (
-                                                            <Box size={20} color="var(--text-muted)" />
-                                                        )}
-                                                    </div>
-                                                    <div>
-                                                        <p style={{ fontWeight: 700, fontSize: '14px' }}>{item.product.name}</p>
-                                                        <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{item.quantity} un x R$ {item.product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                    </div>
-                                                </div>
-                                                <span style={{ fontWeight: 700 }}>R$ {(item.product.price * item.quantity).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="card">
-                                    <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '1.5rem' }}>Dados de Faturamento</h3>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-                                        <div>
-                                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '4px' }}>Cliente</p>
-                                            <p style={{ fontSize: '14px', fontWeight: 600 }}>{customer.name}</p>
-                                            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>{customer.email}</p>
-                                        </div>
-                                        <div>
-                                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '4px' }}>Pagamento</p>
-                                            <p style={{ fontSize: '14px', fontWeight: 600 }}>{paymentMethod} {installments > 1 && `(${installments}x)`}</p>
-                                            {interestAmount > 0 && (
-                                                <p style={{ fontSize: '12px', color: '#f59e0b', marginTop: '2px' }}>
-                                                    Inclui {interestRate}% de juros (R$ {interestAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
-                                                </p>
-                                            )}
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                                                <span style={{ fontSize: '11px', color: paymentStatus === 'Pago' ? 'var(--accent-green)' : (new Date(dueDate) < new Date(new Date().setHours(0, 0, 0, 0)) ? '#ef4444' : '#f59e0b'), fontWeight: 800 }}>
-                                                    {paymentStatus === 'Pendente' && new Date(dueDate) < new Date(new Date().setHours(0, 0, 0, 0)) ? 'ATRASADO' : paymentStatus.toUpperCase()}
-                                                </span>
-                                                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                                    • {installments > 1 ? `1ª PARCELA: ${new Date(installmentDates[0]).toLocaleDateString('pt-BR')}` : `VENCIMENTO: ${new Date(dueDate).toLocaleDateString('pt-BR')}`}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {installments > 1 && (
-                                    <div className="card">
-                                        <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '1.5rem' }}>Cronograma de Pagamento</h3>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '0.75rem' }}>
-                                            {installmentDates.map((date, index) => (
-                                                <div key={index} style={{ position: 'relative', padding: '0.625rem 0.875rem', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', overflow: 'hidden' }}>
-                                                    <div style={{ display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1, pointerEvents: 'none' }}>
-                                                        <p style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{index + 1}ª Parcela</p>
-                                                        <p style={{ color: 'white', fontSize: '13px', fontWeight: 600, marginTop: '1px' }}>{new Date(date + 'T12:00:00').toLocaleDateString('pt-BR')}</p>
-                                                    </div>
-                                                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-blue)', position: 'relative', zIndex: 1, pointerEvents: 'none' }}>R$ {(total / installments).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-
-                                                    <input
-                                                        type="date"
-                                                        value={date}
-                                                        onChange={(e) => updateInstallmentDate(index, e.target.value)}
-                                                        style={{
-                                                            position: 'absolute',
-                                                            top: 0,
-                                                            left: 0,
-                                                            width: '100%',
-                                                            height: '100%',
-                                                            opacity: 0,
-                                                            cursor: 'pointer',
-                                                            zIndex: 2
-                                                        }}
-                                                    />
-                                                </div>
+                                    {/* Status Inicial */}
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status Inicial</label>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                                            {['Pendente', 'Pago'].map(status => (
+                                                <button
+                                                    key={status}
+                                                    type="button"
+                                                    onClick={() => setPaymentStatus(status)}
+                                                    style={{
+                                                        padding: '0.6rem 0.75rem',
+                                                        borderRadius: '8px',
+                                                        border: '1px solid',
+                                                        borderColor: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'rgba(255,255,255,0.08)',
+                                                        background: paymentStatus === status ? (status === 'Pago' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.08)') : 'rgba(255,255,255,0.02)',
+                                                        color: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'var(--text-secondary)',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px',
+                                                        transition: 'all 0.2s ease'
+                                                    }}
+                                                >
+                                                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: paymentStatus === status ? (status === 'Pago' ? 'var(--accent-green)' : '#f59e0b') : 'var(--border)' }} />
+                                                    {status}
+                                                </button>
                                             ))}
                                         </div>
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
 
-                    {/* Right Sidebar: Summary */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                        <div className="card" style={{ position: 'sticky', top: '2rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem' }}>
-                                <ShoppingCart size={20} color="var(--accent-blue)" />
-                                <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Resumo</h3>
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: 'var(--text-secondary)' }}>
-                                    <span>Subtotal</span>
-                                    <span>R$ {subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                </div>
-                                {interestAmount > 0 && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#f59e0b' }}>
-                                        <span>Juros ({interestRate}%)</span>
-                                        <span>R$ {interestAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    {/* Data da 1ª Parcela / Vencimento */}
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Data da 1ª Parcela / Vencimento</label>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                            <div style={{ position: 'relative', width: '100%', height: '38px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.02)', display: 'flex', alignItems: 'center', padding: '0 10px', cursor: 'pointer', overflow: 'hidden' }}>
+                                                <span style={{ color: 'white', fontSize: '13px' }}>{dueDate ? new Date(dueDate + 'T12:00:00').toLocaleDateString('pt-BR') : 'Selecionar data'}</span>
+                                                <input
+                                                    type="date"
+                                                    value={dueDate}
+                                                    onChange={(e) => setDueDate(e.target.value)}
+                                                    style={{
+                                                        position: 'absolute',
+                                                        top: 0,
+                                                        left: 0,
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        opacity: 0,
+                                                        cursor: 'pointer',
+                                                        zIndex: 2
+                                                    }}
+                                                />
+                                            </div>
+                                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                                {[
+                                                    { label: 'Hoje', days: 0 },
+                                                    { label: 'Amanhã', days: 1 },
+                                                    { label: '7 Dias', days: 7 },
+                                                    { label: '15 Dias', days: 15 },
+                                                    { label: '30 Dias', days: 30 },
+                                                ].map(preset => (
+                                                    <button
+                                                        key={preset.label}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const d = new Date();
+                                                            d.setDate(d.getDate() + preset.days);
+                                                            setDueDate(d.toISOString().split('T')[0]);
+                                                        }}
+                                                        style={{
+                                                            flex: 1,
+                                                            padding: '4px 6px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid rgba(255,255,255,0.08)',
+                                                            background: 'rgba(255,255,255,0.04)',
+                                                            color: 'var(--text-secondary)',
+                                                            fontSize: '10.5px',
+                                                            fontWeight: 600,
+                                                            cursor: 'pointer',
+                                                            textAlign: 'center'
+                                                        }}
+                                                    >
+                                                        {preset.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </div>
-                                )}
-                                <div style={{ height: '1px', background: 'var(--border)', margin: '0.5rem 0' }}></div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                                    <span style={{ fontSize: '16px', fontWeight: 700 }}>Total</span>
-                                    <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-blue)' }}>R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                </div>
-                            </div>
 
-                            <div style={{ marginTop: '2rem', padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Itens Selecionados</span>
-                                    <span style={{ fontSize: '12px', fontWeight: 700 }}>{selectedItems.length}</span>
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Qtd. Total</span>
-                                    <span style={{ fontSize: '12px', fontWeight: 700 }}>{selectedItems.reduce((acc, i) => acc + i.quantity, 0)}</span>
-                                </div>
-                            </div>
+                                    {/* Parcelamento se aplicável */}
+                                    {['Cartão de Crédito', 'Boleto Bancário', 'Crediário'].includes(paymentMethod) && (
+                                        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>Parcelamento e Juros</label>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleSaveSettings}
+                                                    style={{
+                                                        fontSize: '10px',
+                                                        background: 'none',
+                                                        border: 'none',
+                                                        color: saveInterestSettings ? 'var(--accent-green)' : '#f97316',
+                                                        cursor: 'pointer',
+                                                        fontWeight: 600,
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '3px'
+                                                    }}
+                                                >
+                                                    {saveInterestSettings ? <CheckCircle2 size={11} /> : <Settings size={11} />}
+                                                    {saveInterestSettings ? 'Salvo!' : 'Salvar Padrão'}
+                                                </button>
+                                            </div>
 
-                            {activeTab === 'review' ? (
-                                <button
-                                    className="btn-add-product"
-                                    style={{ width: '100%', marginTop: '1.5rem', height: '48px' }}
-                                    onClick={handleFinishSale}
-                                    disabled={isSaving}
-                                >
-                                    {isSaving ? 'Salvando...' : 'Confirmar e Finalizar'}
-                                </button>
-                            ) : (
-                                <button
-                                    className="btn-add-product"
-                                    style={{ width: '100%', marginTop: '1.5rem', height: '48px' }}
-                                    disabled={selectedItems.length === 0}
-                                    onClick={() => setActiveTab(activeTab === 'products' ? 'payment' : 'review')}
-                                >
-                                    Próximo Passo
-                                </button>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.05)', padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                                                    <button type="button" onClick={() => setInstallments(Math.max(1, installments - 1))} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}><Minus size={14} /></button>
+                                                    <span style={{ fontSize: '13.5px', fontWeight: 700, minWidth: '24px', textAlign: 'center' }}>{installments}x</span>
+                                                    <button type="button" onClick={() => setInstallments(installments + 1)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}><Plus size={14} /></button>
+                                                </div>
+                                                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                                                    {installments}x de <strong style={{ color: 'white' }}>R$ {(total / installments).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                                                </span>
+                                            </div>
+
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', padding: '0.65rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '9.5px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase' }}>Juros a partir de</label>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                        <input
+                                                            type="number"
+                                                            value={interestThreshold}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                setInterestThreshold(val === '' ? '' : Math.max(1, parseInt(val) || 1));
+                                                            }}
+                                                            style={{ width: '45px', padding: '4px 6px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', textAlign: 'center', fontSize: '12px' }}
+                                                        />
+                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>parcelas</span>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '9.5px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase' }}>Taxa de Juros (%)</label>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                        <input
+                                                            type="number"
+                                                            step="0.1"
+                                                            value={interestRate}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                setInterestRate(val === '' ? '' : Math.max(0, parseFloat(val) || 0));
+                                                            }}
+                                                            style={{ width: '55px', padding: '4px 6px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'white', textAlign: 'center', fontSize: '12px' }}
+                                                        />
+                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>% total</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             )}
-                        </div>
-
-                        <div style={{ padding: '1rem', background: 'rgba(59, 130, 246, 0.05)', borderRadius: '12px', border: '1px solid rgba(59, 130, 246, 0.1)', display: 'flex', gap: '10px' }}>
-                            <AlertCircle size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} />
-                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4' }}>
-                                Verifique todos os itens e condições de pagamento antes de finalizar a venda.
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -1224,6 +1024,111 @@ export default function NewCustomerOrderClientPage() {
                 </div>
             </Modal>
 
+            {/* Modal de Revisão Final da Venda */}
+            <Modal
+                isOpen={isReviewModalOpen}
+                onClose={() => setIsReviewModalOpen(false)}
+                title="Revisão Final da Venda"
+                maxWidth="600px"
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', padding: '0.5rem 0' }}>
+                    {/* Customer & Payment Overview */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                        <div>
+                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '4px' }}>Cliente</p>
+                            <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{customer?.name}</p>
+                            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{customer?.email}</p>
+                        </div>
+                        <div>
+                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: '4px' }}>Pagamento</p>
+                            <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{paymentMethod} {installments > 1 && `(${installments}x)`}</p>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                                <span style={{ fontSize: '11px', color: paymentStatus === 'Pago' ? 'var(--accent-green)' : '#f59e0b', fontWeight: 700 }}>
+                                    {paymentStatus.toUpperCase()}
+                                </span>
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                    • Vencimento: {new Date((dueDate || new Date().toISOString().split('T')[0]) + 'T12:00:00').toLocaleDateString('pt-BR')}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Selected Items Summary */}
+                    <div>
+                        <p style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                            Itens Selecionados ({selectedItems.length})
+                        </p>
+                        <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingRight: '4px' }}>
+                            {selectedItems.map(item => (
+                                <div key={item.product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.65rem 0.85rem', background: 'rgba(255,255,255,0.02)', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                        <div style={{ width: '34px', height: '34px', borderRadius: '8px', overflow: 'hidden', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            {item.product.image ? (
+                                                <img src={item.product.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            ) : (
+                                                <Box size={16} color="var(--text-muted)" />
+                                            )}
+                                        </div>
+                                        <div>
+                                            <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{item.product.name}</p>
+                                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>{item.quantity} un x R$ {item.product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                        </div>
+                                    </div>
+                                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#f97316' }}>R$ {(item.product.price * item.quantity).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Totals Summary */}
+                    <div style={{ padding: '0.85rem 1rem', background: 'rgba(249, 115, 22, 0.06)', borderRadius: '10px', border: '1px solid rgba(249, 115, 22, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Valor Total da Venda</span>
+                            {interestAmount > 0 && <p style={{ fontSize: '11px', color: '#f59e0b', margin: 0 }}>Com juros de {interestRate}% (R$ {interestAmount.toFixed(2)})</p>}
+                        </div>
+                        <span style={{ fontSize: '20px', fontWeight: 800, color: '#f97316' }}>R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+
+                    {/* Modal Actions */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                        <button
+                            type="button"
+                            onClick={() => setIsReviewModalOpen(false)}
+                            style={{
+                                backgroundColor: 'transparent',
+                                color: 'var(--text-secondary)',
+                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                borderRadius: '10px',
+                                height: '38px',
+                                padding: '0 1.25rem',
+                                fontSize: '13px',
+                                fontWeight: 500,
+                                cursor: 'pointer'
+                            }}
+                        >
+                            Voltar e Editar
+                        </button>
+
+                        <button
+                            type="button"
+                            className="btn-add-product"
+                            onClick={handleFinishSale}
+                            disabled={isSaving}
+                            style={{
+                                height: '38px',
+                                padding: '0 1.35rem',
+                                fontSize: '13px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px'
+                            }}
+                        >
+                            <CheckCircle2 size={16} /> {isSaving ? 'Salvando...' : 'Confirmar e Finalizar'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
             {/* Fixed App Footer Bar */}
             {mounted && typeof document !== 'undefined' && document.getElementById('app-footer-container') ? createPortal(
                 <>
@@ -1248,68 +1153,23 @@ export default function NewCustomerOrderClientPage() {
                         Cancelar
                     </button>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        {activeTab !== 'products' && (
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab(activeTab === 'review' ? 'payment' : 'products')}
-                                style={{
-                                    backgroundColor: 'transparent',
-                                    color: 'var(--text-primary)',
-                                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                                    borderRadius: '10px',
-                                    height: '40px',
-                                    padding: '0 1.25rem',
-                                    fontSize: '13px',
-                                    fontWeight: 500,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.5rem'
-                                }}
-                            >
-                                <ArrowLeft size={16} /> Passo Anterior
-                            </button>
-                        )}
-
-                        {activeTab !== 'review' ? (
-                            <button
-                                type="button"
-                                className="btn-add-product"
-                                onClick={() => setActiveTab(activeTab === 'products' ? 'payment' : 'review')}
-                                disabled={activeTab === 'products' && selectedItems.length === 0}
-                                style={{
-                                    height: '40px',
-                                    padding: '0 1.5rem',
-                                    opacity: (activeTab === 'products' && selectedItems.length === 0) ? 0.5 : 1,
-                                    cursor: (activeTab === 'products' && selectedItems.length === 0) ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.5rem'
-                                }}
-                            >
-                                Próximo Passo <ArrowRight size={16} />
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                className="btn-add-product"
-                                onClick={handleFinishSale}
-                                disabled={isSaving}
-                                style={{
-                                    height: '40px',
-                                    padding: '0 1.5rem',
-                                    opacity: isSaving ? 0.6 : 1,
-                                    cursor: isSaving ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.5rem'
-                                }}
-                            >
-                                <CheckCircle2 size={16} /> {isSaving ? 'Finalizando...' : 'Finalizar Venda'}
-                            </button>
-                        )}
-                    </div>
+                    <button
+                        type="button"
+                        className="btn-add-product"
+                        onClick={() => setIsReviewModalOpen(true)}
+                        disabled={selectedItems.length === 0}
+                        style={{
+                            height: '40px',
+                            padding: '0 1.5rem',
+                            opacity: selectedItems.length === 0 ? 0.5 : 1,
+                            cursor: selectedItems.length === 0 ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem'
+                        }}
+                    >
+                        <CheckCircle2 size={16} /> Salvar Venda
+                    </button>
                 </>,
                 document.getElementById('app-footer-container')!
             ) : null}
