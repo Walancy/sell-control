@@ -1,4 +1,4 @@
-export type ElementType = 'button' | 'hotspot' | 'text';
+export type ElementType = 'button' | 'hotspot' | 'text' | 'coupon' | 'image';
 
 export interface BannerElement {
     id: string;
@@ -14,6 +14,30 @@ export interface BannerElement {
     textColor?: string;
     fontSize?: number;
     rotation?: number; // 0-360 deg
+    code?: string;
+    val?: string;
+    min?: string;
+    // Text elements
+    text?: string;
+    fontFamily?: string;
+    fontWeight?: number;
+    textAlign?: 'left' | 'center' | 'right';
+    // Image elements
+    src?: string;
+    // Layering
+    zIndex?: number;
+    opacity?: number; // 0-100%
+    // Card styling (mainly used by coupon cards)
+    borderRadius?: number; // px, default 16
+    borderColor?: string; // hex, default #000000
+    borderOpacity?: number; // 0-100%, default 18
+    borderWidth?: number; // px, default 1.5
+    borderStyle?: 'dashed' | 'solid' | 'none';
+    bgOpacity?: number; // 0-100%, default 100
+    shadowEnabled?: boolean; // default true
+    couponValSize?: number; // px, default 24 — font size of the discount value ("20% OFF")
+    couponMinSize?: number; // px, default 11 — font size of the condition/subtitle
+    couponCodeSize?: number; // px, default 10 — font size of the "USE: CODE" badge
 }
 
 export interface BannerConfig {
@@ -22,6 +46,18 @@ export interface BannerConfig {
     imageScale: number; // 10-500%
     imageRotation: number; // 0-360 deg
     overlayOpacity: number; // 0-100%
+    bgColor?: string;
+    imageFit?: 'cover' | 'contain' | 'fill';
+    // Image filters/adjustments (CSS filter() equivalents)
+    imageBrightness?: number; // 0-200%, default 100
+    imageContrast?: number; // 0-200%, default 100
+    imageSaturation?: number; // 0-200%, default 100
+    imageGrayscale?: number; // 0-100%, default 0
+    overlayColor?: string; // hex, default #000000
+    showBenefitsBar?: boolean;
+    benefit1?: string;
+    benefit2?: string;
+    benefit3?: string;
 }
 
 export interface HeroSlideData {
@@ -41,3 +77,14 @@ export interface HeroSlideData {
     elements?: BannerElement[];
     config?: BannerConfig;
 }
+
+// Single source of truth for the banner's aspect ratio at each breakpoint.
+// IMPORTANT: keep this in sync with the literal values used in
+// e-commerce-marialis/apps/web/components/HeroCarousel.tsx (`aspect-[...]` classes),
+// since the two repos don't share a package.
+export const BANNER_ASPECT_RATIO = {
+    desktop: '16 / 5',
+    mobile: '4 / 5'
+} as const;
+
+export const BANNER_DEVICE_BREAKPOINT_PX = 768;
