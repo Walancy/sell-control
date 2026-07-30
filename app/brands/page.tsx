@@ -364,7 +364,8 @@ export default function BrandsPage() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '1rem',
-                    marginBottom: '1.25rem'
+                    marginBottom: '1.25rem',
+                    flexWrap: 'nowrap'
                 }}>
                     {/* Left: Tab Selector with Animated Orange Indicator */}
                     <div style={{

@@ -3,13 +3,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Button } from '@/components/ui/Button';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
-import { Plus, MessageSquare, RefreshCw } from 'lucide-react';
 import { TestimonialsStats } from '@/components/testimonials/TestimonialsStats';
 import { TestimonialsToolbar } from '@/components/testimonials/TestimonialsToolbar';
-import { TestimonialCard, Testimonial } from '@/components/testimonials/TestimonialCard';
+import { TestimonialsGrid } from '@/components/testimonials/TestimonialsGrid';
+import { Testimonial } from '@/components/testimonials/TestimonialCard';
 import { TestimonialModal } from '@/components/testimonials/TestimonialModal';
 
 export default function TestimonialsManagementPage() {
@@ -26,6 +25,9 @@ export default function TestimonialsManagementPage() {
     const [editingItem, setEditingItem] = useState<Partial<Testimonial>>({
         name: '', role: '', text: '', image: '', rating: 5, is_active: true, display_order: 0
     });
+
+    const activeCount = useMemo(() => testimonials.filter(t => t.is_active).length, [testimonials]);
+    const inactiveCount = useMemo(() => testimonials.length - activeCount, [testimonials, activeCount]);
 
     const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
         setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
@@ -118,10 +120,15 @@ export default function TestimonialsManagementPage() {
         }
     };
 
+    const handleOpenNew = () => {
+        setEditingItem({ name: '', role: '', text: '', image: '', rating: 5, is_active: true, display_order: testimonials.length + 1 });
+        setShowModal(true);
+    };
+
     return (
         <AppLayout title="Depoimentos & Opiniões de Clientes">
             <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
-            <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+            <div style={{ padding: '0.5rem' }}>
                 <TestimonialsStats testimonials={testimonials} />
 
                 <TestimonialsToolbar
@@ -129,47 +136,21 @@ export default function TestimonialsManagementPage() {
                     setSearchTerm={setSearchTerm}
                     statusFilter={statusFilter}
                     setStatusFilter={setStatusFilter}
-                    onOpenNew={() => {
-                        setEditingItem({ name: '', role: '', text: '', image: '', rating: 5, is_active: true, display_order: testimonials.length + 1 });
-                        setShowModal(true);
-                    }}
+                    totalCount={testimonials.length}
+                    activeCount={activeCount}
+                    inactiveCount={inactiveCount}
+                    onOpenNew={handleOpenNew}
                 />
 
-                {loading ? (
-                    <div className="flex flex-col items-center justify-center py-16 bg-[var(--card-bg)] rounded-xl border border-[var(--border)] text-[var(--text-secondary)]">
-                        <RefreshCw size={24} className="animate-spin mb-3 text-emerald-500" />
-                        <p className="text-xs font-normal">Carregando depoimentos...</p>
-                    </div>
-                ) : filteredTestimonials.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {filteredTestimonials.map(item => (
-                            <TestimonialCard
-                                key={item.id}
-                                item={item}
-                                onToggleActive={toggleActive}
-                                onEdit={item => { setEditingItem(item); setShowModal(true); }}
-                                onDelete={id => setDeleteModalState({ isOpen: true, id })}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center py-16 bg-[var(--card-bg)] rounded-xl border border-[var(--border)] text-center p-6">
-                        <div className="w-12 h-12 rounded-full bg-zinc-800/50 border border-[var(--border)] flex items-center justify-center mb-3 text-[var(--text-secondary)]">
-                            <MessageSquare size={24} />
-                        </div>
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
-                            {searchTerm ? 'Nenhum resultado encontrado' : 'Nenhum depoimento cadastrado'}
-                        </h3>
-                        <p className="text-xs text-[var(--text-secondary)] font-normal max-w-sm mb-4">
-                            {searchTerm ? 'Tente buscar por outros termos.' : 'Adicione depoimentos reais dos seus clientes.'}
-                        </p>
-                        {!searchTerm && (
-                            <Button variant="accent" onClick={() => setShowModal(true)} className="h-8 text-xs">
-                                <Plus size={14} className="mr-1.5" /> Adicionar Primeiro Depoimento
-                            </Button>
-                        )}
-                    </div>
-                )}
+                <TestimonialsGrid
+                    loading={loading}
+                    filteredTestimonials={filteredTestimonials}
+                    searchTerm={searchTerm}
+                    toggleActive={toggleActive}
+                    onEdit={item => { setEditingItem(item); setShowModal(true); }}
+                    onDelete={id => setDeleteModalState({ isOpen: true, id })}
+                    onOpenNew={handleOpenNew}
+                />
             </div>
 
             <TestimonialModal

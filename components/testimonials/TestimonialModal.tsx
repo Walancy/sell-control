@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -39,21 +39,42 @@ export const TestimonialModal: React.FC<TestimonialModalProps> = ({
             isOpen={isOpen}
             onClose={onClose}
             title={isEdit ? 'Editar Depoimento' : 'Novo Depoimento'}
-            maxWidth="540px"
+            maxWidth="520px"
         >
-            <form onSubmit={onSave} className="space-y-4 pt-2">
-                {/* Avatar preview + Name */}
-                <div className="flex items-center gap-4 bg-[var(--background)] p-3 rounded-lg border border-[var(--border)] mb-2">
-                    <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 bg-zinc-800 border border-[var(--border)] flex items-center justify-center">
+            <form onSubmit={onSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingTop: '0.5rem' }}>
+                {/* Profile Preview */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '1rem',
+                    backgroundColor: 'var(--background)',
+                    padding: '0.75rem 1rem',
+                    borderRadius: '12px',
+                    border: '1px solid var(--border)'
+                }}>
+                    <div style={{
+                        width: '48px',
+                        height: '48px',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        backgroundColor: 'rgba(255,255,255,0.05)',
+                        border: '1px solid var(--border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                    }}>
                         {avatarUrl ? (
-                            <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" />
+                            <img src={avatarUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
-                            <User size={24} className="text-zinc-500" />
+                            <User size={24} style={{ color: 'var(--text-muted)' }} />
                         )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-xs text-[var(--text-secondary)] font-normal mb-0.5">Pré-visualização do Perfil</p>
-                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                    <div style={{ overflow: 'hidden', flex: 1 }}>
+                        <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', margin: 0 }}>
+                            PRÉ-VISUALIZAÇÃO DO PERFIL
+                        </p>
+                        <p style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', margin: '0.1rem 0 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {editingItem.name || 'Nome do Cliente'}
                         </p>
                     </div>
@@ -86,47 +107,90 @@ export const TestimonialModal: React.FC<TestimonialModalProps> = ({
 
                 {/* Rating Selector */}
                 <div>
-                    <label className="text-xs text-[var(--text-secondary)] font-normal block mb-1.5">
+                    <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
                         Avaliação (Estrelas)
                     </label>
-                    <div className="flex items-center gap-1.5 bg-[var(--background)] p-2.5 rounded-lg border border-[var(--border)]">
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        backgroundColor: 'var(--background)',
+                        padding: '0.6rem 0.85rem',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border)'
+                    }}>
                         {[1, 2, 3, 4, 5].map((star) => (
                             <button
                                 key={star}
                                 type="button"
                                 onClick={() => setEditingItem(prev => ({ ...prev, rating: star }))}
-                                className="p-1 hover:scale-110 transition-transform focus:outline-none"
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    padding: '2px',
+                                    display: 'flex',
+                                    alignItems: 'center'
+                                }}
                             >
                                 <Star
                                     size={20}
-                                    className={star <= rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}
+                                    style={{
+                                        color: star <= rating ? '#fbbf24' : 'var(--text-muted)',
+                                        fill: star <= rating ? '#fbbf24' : 'none'
+                                    }}
                                 />
                             </button>
                         ))}
-                        <span className="text-xs font-semibold text-[var(--text-primary)] ml-2">{rating}.0 / 5.0</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginLeft: '0.5rem' }}>
+                            {rating}.0 / 5.0
+                        </span>
                     </div>
                 </div>
 
                 {/* Testimonial Text */}
                 <div>
-                    <label className="text-xs text-[var(--text-secondary)] font-normal block mb-1.5">
+                    <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
                         Depoimento / Avaliação
                     </label>
                     <textarea
                         rows={4}
-                        placeholder="Digite o texto da citação ou opinião do cliente..."
+                        placeholder="Digite o texto da opinião do cliente..."
                         value={editingItem.text || ''}
                         onChange={e => setEditingItem(prev => ({ ...prev, text: e.target.value }))}
                         required
-                        className="w-full bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-zinc-500 transition-colors resize-none font-normal"
+                        style={{
+                            width: '100%',
+                            backgroundColor: 'var(--background)',
+                            border: '1px solid var(--border)',
+                            borderRadius: '10px',
+                            padding: '0.75rem',
+                            fontSize: '0.8rem',
+                            color: 'var(--text-primary)',
+                            outline: 'none',
+                            resize: 'none',
+                            boxSizing: 'border-box'
+                        }}
                     />
                 </div>
 
-                {/* Status Switch */}
-                <div className="flex items-center justify-between p-3 bg-[var(--background)] rounded-lg border border-[var(--border)]">
+                {/* Active Switch */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.75rem 1rem',
+                    backgroundColor: 'var(--background)',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border)'
+                }}>
                     <div>
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">Status do Depoimento</p>
-                        <p className="text-[11px] text-[var(--text-secondary)] font-normal">Exibir no e-commerce</p>
+                        <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                            Status do Depoimento
+                        </p>
+                        <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '0.1rem 0 0 0' }}>
+                            Exibir no e-commerce
+                        </p>
                     </div>
                     <Switch
                         checked={editingItem.is_active ?? true}
@@ -135,12 +199,12 @@ export const TestimonialModal: React.FC<TestimonialModalProps> = ({
                 </div>
 
                 {/* Actions */}
-                <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
                     <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
                         Cancelar
                     </Button>
                     <Button type="submit" variant="accent" disabled={saving}>
-                        {saving ? <Loader2 size={16} className="animate-spin mr-1.5" /> : null}
+                        {saving && <Loader2 size={16} className="animate-spin" style={{ marginRight: '6px' }} />}
                         {isEdit ? 'Atualizar Depoimento' : 'Salvar Depoimento'}
                     </Button>
                 </div>

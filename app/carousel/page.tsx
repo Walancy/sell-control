@@ -155,7 +155,7 @@ export default function CarouselManagementPage() {
                 {loading ? (
                     <div style={{ padding: '2rem', textAlign: 'center' }}>Carregando banners...</div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' }}>
                         {slides.map((slide) => {
                             const now = new Date();
                             const isScheduled = (slide.start_date && new Date(slide.start_date) > now) || (slide.end_date && new Date(slide.end_date) < now);

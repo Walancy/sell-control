@@ -35,7 +35,9 @@ export const OrderChannelFilter: React.FC<OrderChannelFilterProps> = ({ value, o
         color: isSelected ? '#f97316' : 'var(--text-muted)',
         border: 'none',
         cursor: 'pointer',
-        transition: 'all 0.2s ease'
+        transition: 'all 0.2s ease',
+        whiteSpace: 'nowrap',
+        flexShrink: 0
     });
 
     return (

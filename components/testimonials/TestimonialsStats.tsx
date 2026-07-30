@@ -26,56 +26,80 @@ export const TestimonialsStats: React.FC<TestimonialsStatsProps> = ({ testimonia
         ? (testimonials.reduce((acc, t) => acc + (t.rating || 5), 0) / total).toFixed(1)
         : '5.0';
 
-    const stats = [
-        {
-            label: 'Total de Depoimentos',
-            value: total,
-            icon: MessageSquare,
-            color: 'text-blue-500',
-            bg: 'bg-blue-500/10'
-        },
-        {
-            label: 'Depoimentos Ativos',
-            value: active,
-            icon: CheckCircle2,
-            color: 'text-emerald-500',
-            bg: 'bg-emerald-500/10'
-        },
-        {
-            label: 'Depoimentos Inativos',
-            value: inactive,
-            icon: Clock,
-            color: 'text-amber-500',
-            bg: 'bg-amber-500/10'
-        },
-        {
-            label: 'Avaliação Média',
-            value: `${avgRating} ★`,
-            icon: Star,
-            color: 'text-amber-400',
-            bg: 'bg-amber-400/10'
-        }
-    ];
-
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            {stats.map((stat, idx) => {
-                const Icon = stat.icon;
-                return (
-                    <div
-                        key={idx}
-                        className="bg-[var(--card-bg)] border border-[var(--border)] rounded-xl p-4 flex items-center gap-3.5"
-                    >
-                        <div className={`p-2.5 rounded-lg ${stat.bg} ${stat.color} flex items-center justify-center shrink-0`}>
-                            <Icon size={20} />
-                        </div>
-                        <div>
-                            <p className="text-xs text-[var(--text-secondary)] font-normal">{stat.label}</p>
-                            <h4 className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">{stat.value}</h4>
-                        </div>
-                    </div>
-                );
-            })}
+        <div style={{
+            backgroundColor: 'var(--card-bg)',
+            borderRadius: '16px',
+            padding: '1.1rem 1.5rem',
+            marginBottom: '1.25rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: '1.25rem',
+            alignItems: 'center'
+        }}>
+            {/* Total Depoimentos */}
+            <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                        TOTAL DE DEPOIMENTOS
+                    </span>
+                    <MessageSquare size={14} color="var(--text-muted)" />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                        {total}
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>registrados</span>
+                </div>
+            </div>
+
+            {/* Depoimentos Ativos */}
+            <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                        DEPOIMENTOS ATIVOS
+                    </span>
+                    <CheckCircle2 size={14} color="var(--text-muted)" />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                        {active}
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 500 }}>no e-commerce</span>
+                </div>
+            </div>
+
+            {/* Depoimentos Inativos */}
+            <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                        DEPOIMENTOS INATIVOS
+                    </span>
+                    <Clock size={14} color="var(--text-muted)" />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                        {inactive}
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>ocultos</span>
+                </div>
+            </div>
+
+            {/* Avaliação Média */}
+            <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.06)', paddingLeft: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                        AVALIAÇÃO MÉDIA
+                    </span>
+                    <Star size={14} color="var(--text-muted)" />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                        {avgRating} ★
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>pontuação</span>
+                </div>
+            </div>
         </div>
     );
 };

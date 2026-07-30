@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Edit2, Trash2, Star, Quote } from 'lucide-react';
+import { Edit2, Trash2 } from 'lucide-react';
 import { Switch } from '@/components/ui/Switch';
-import { Button } from '@/components/ui/Button';
 
 export interface Testimonial {
     id?: number;
@@ -30,86 +29,141 @@ export const TestimonialCard: React.FC<TestimonialCardProps> = ({
     onDelete
 }) => {
     const [imgSrc, setImgSrc] = useState(
-        item.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=27272a&color=fff`
+        item.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=333&color=fff&size=200`
     );
 
-    const rating = item.rating || 5;
-
     return (
-        <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-xl p-5 flex flex-col justify-between transition-all duration-200 hover:border-zinc-700/50 group">
-            <div>
-                {/* Header: Avatar, Info & Status */}
-                <div className="flex items-center justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <img
-                            src={imgSrc}
-                            alt={item.name}
-                            onError={() => {
-                                setImgSrc(`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=27272a&color=fff`);
-                            }}
-                            className="w-10 h-10 rounded-full object-cover shrink-0 bg-zinc-800 border border-[var(--border)]"
-                        />
-                        <div className="min-w-0">
-                            <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">{item.name}</h3>
-                            <p className="text-xs text-[var(--text-secondary)] font-normal truncate">{item.role || 'Cliente'}</p>
+        <div style={{
+            display: 'flex',
+            width: '100%',
+            backgroundColor: 'var(--card-bg)',
+            border: 'none',
+            borderRadius: '16px',
+            overflow: 'hidden',
+            minHeight: '125px',
+            position: 'relative',
+            boxSizing: 'border-box'
+        }}>
+            {/* Left Column: Full Height Customer Photo */}
+            <div style={{
+                width: '30%',
+                minWidth: '85px',
+                maxWidth: '105px',
+                backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                position: 'relative',
+                overflow: 'hidden',
+                flexShrink: 0
+            }}>
+                <img
+                    src={imgSrc}
+                    alt={item.name}
+                    onError={() => {
+                        setImgSrc(`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=333&color=fff&size=200`);
+                    }}
+                    style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block'
+                    }}
+                />
+            </div>
+
+            {/* Right Column: Quote & Details */}
+            <div style={{
+                flex: 1,
+                padding: '0.75rem 0.85rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                overflow: 'hidden'
+            }}>
+                <div>
+                    {/* Top Row: Status Badge & Quick Controls */}
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingBottom: '0.45rem',
+                        marginBottom: '0.5rem',
+                        borderBottom: '1px solid var(--border)',
+                        gap: '0.4rem'
+                    }}>
+                        <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 600,
+                            padding: '1px 6px',
+                            borderRadius: '8px',
+                            backgroundColor: item.is_active ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                            color: item.is_active ? '#22c55e' : 'var(--text-muted)'
+                        }}>
+                            {item.is_active ? 'Ativo' : 'Inativo'}
+                        </span>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                            {item.id && (
+                                <Switch
+                                    checked={item.is_active}
+                                    onChange={() => onToggleActive(item.id!, item.is_active)}
+                                />
+                            )}
+                            <button
+                                onClick={() => onEdit(item)}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: 'var(--text-secondary)',
+                                    cursor: 'pointer',
+                                    padding: '2px',
+                                    display: 'flex',
+                                    alignItems: 'center'
+                                }}
+                                title="Editar"
+                            >
+                                <Edit2 size={13} />
+                            </button>
+                            <button
+                                onClick={() => item.id && onDelete(item.id)}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#ef4444',
+                                    cursor: 'pointer',
+                                    padding: '2px',
+                                    display: 'flex',
+                                    alignItems: 'center'
+                                }}
+                                title="Excluir"
+                            >
+                                <Trash2 size={13} />
+                            </button>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                            item.is_active
-                                ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                                : 'bg-zinc-500/10 text-zinc-400 border border-zinc-500/20'
-                        }`}>
-                            {item.is_active ? 'Ativo' : 'Inativo'}
-                        </span>
-                        {item.id && (
-                            <Switch
-                                checked={item.is_active}
-                                onChange={() => onToggleActive(item.id!, item.is_active)}
-                            />
-                        )}
-                    </div>
-                </div>
-
-                {/* Rating Stars */}
-                <div className="flex items-center gap-1 mb-3">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                            key={star}
-                            size={14}
-                            className={star <= rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'}
-                        />
-                    ))}
-                </div>
-
-                {/* Quote Text */}
-                <div className="relative pl-3 border-l-2 border-emerald-500/30 mb-4">
-                    <Quote size={14} className="text-emerald-500/40 mb-1" />
-                    <p className="text-xs text-[var(--text-secondary)] font-normal leading-relaxed italic line-clamp-4">
+                    {/* Testimonial Quote */}
+                    <p style={{
+                        fontSize: '0.78rem',
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.45,
+                        margin: '0 0 0.5rem 0',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden'
+                    }}>
                         &ldquo;{item.text}&rdquo;
                     </p>
                 </div>
-            </div>
 
-            {/* Footer Actions */}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)] mt-2">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onEdit(item)}
-                    className="h-8 px-2.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                    <Edit2 size={14} className="mr-1" /> Editar
-                </Button>
-                <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => item.id && onDelete(item.id)}
-                    className="h-8 px-2.5 text-xs"
-                >
-                    <Trash2 size={14} className="mr-1" /> Excluir
-                </Button>
+                {/* Customer Info (Name + Role) */}
+                <div>
+                    <h4 style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {item.name}
+                    </h4>
+                    <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '0.05rem 0 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {item.role || 'Cliente'}
+                    </p>
+                </div>
             </div>
         </div>
     );

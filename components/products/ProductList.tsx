@@ -714,7 +714,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             }
 
             {/* Single Unified Toolbar Row: Tabs + Search + Filtrar + Period + Action Buttons */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'nowrap' }}>
                 {/* Left: Tabs with Animated Orange Indicator */}
                 <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', flexShrink: 0, position: 'relative', paddingBottom: '4px' }}>
                     <button
@@ -768,7 +768,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
                 </div>
 
                 {/* Center: Search Field (Fill Content) */}
-                <div className="search-wrapper" style={{ flex: 1, margin: 0 }}>
+                <div className="search-wrapper" style={{ flex: '1 1 auto', minWidth: 0, margin: 0 }}>
                     <Search className="search-icon" size={20} />
                     <input
                         type="text"

@@ -91,12 +91,12 @@ export const BannerCardPreview: React.FC<BannerCardPreviewProps> = ({
             style={{
                 position: 'relative',
                 width: '100%',
-                minHeight: '260px',
+                aspectRatio: '21 / 9',
                 borderRadius: '12px 12px 0 0',
                 overflow: 'hidden',
                 background: styles.background,
                 color: styles.color,
-                padding: '1rem 1rem 2rem 1rem',
+                padding: '1.25rem 1.25rem 1rem 1.25rem',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -108,7 +108,12 @@ export const BannerCardPreview: React.FC<BannerCardPreviewProps> = ({
                     <img
                         src={imageUrl}
                         alt={title}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            objectPosition: 'center'
+                        }}
                     />
                     <div
                         style={{
