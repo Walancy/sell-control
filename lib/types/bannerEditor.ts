@@ -1,4 +1,4 @@
-export type ElementType = 'button' | 'hotspot' | 'text' | 'coupon' | 'image';
+export type ElementType = 'button' | 'hotspot' | 'text' | 'coupon' | 'image' | 'rectangle' | 'ellipse' | 'line' | 'arrow' | 'polygon' | 'star' | 'pen';
 
 export interface BannerElement {
     id: string;
@@ -17,11 +17,21 @@ export interface BannerElement {
     code?: string;
     val?: string;
     min?: string;
-    // Text elements
+    // Text elements & Extended Typography
     text?: string;
     fontFamily?: string;
     fontWeight?: number;
-    textAlign?: 'left' | 'center' | 'right';
+    fontStyle?: 'normal' | 'italic';
+    textDecoration?: 'none' | 'underline' | 'line-through';
+    textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+    textAlign?: 'left' | 'center' | 'right' | 'justify';
+    letterSpacing?: number; // px
+    lineHeight?: number; // multiplier
+    textShadow?: string;
+    textStrokeColor?: string;
+    textStrokeWidth?: number; // px
+    textBgColor?: string;
+    textBgPadding?: number; // px
     // Image elements
     src?: string;
     // Layering

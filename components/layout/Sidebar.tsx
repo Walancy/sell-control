@@ -5,16 +5,7 @@ import Link from 'next/link';
 import {
     Package,
     Users,
-    Ticket,
     Tag,
-    Settings,
-    Eye,
-    Sun,
-    Moon,
-    LogOut,
-    ChevronRight,
-    LayoutDashboard,
-    Menu,
     PanelLeftOpen,
     PanelLeftClose,
     ShoppingBag,
@@ -30,22 +21,13 @@ import { usePathname } from 'next/navigation';
 export function Sidebar() {
     const pathname = usePathname();
     const [isCollapsed, setIsCollapsed] = useState(false);
-    const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
     useEffect(() => {
         const savedTheme = localStorage.getItem('theme') as 'dark' | 'light';
         if (savedTheme) {
-            setTheme(savedTheme);
             document.documentElement.setAttribute('data-theme', savedTheme);
         }
     }, []);
-
-    const toggleTheme = () => {
-        const newTheme = theme === 'dark' ? 'light' : 'dark';
-        setTheme(newTheme);
-        localStorage.setItem('theme', newTheme);
-        document.documentElement.setAttribute('data-theme', newTheme);
-    };
 
     return (
         <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>

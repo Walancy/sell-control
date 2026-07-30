@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, HelpCircle, Search, ArrowLeft } from 'lucide-react';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 const PAGE_TITLES: Record<string, string> = {
     '/': 'Produtos',
@@ -42,12 +43,13 @@ export function Header() {
     const [overrideData, setOverrideData] = useState<HeaderData | null>(null);
 
     useEffect(() => {
-        const handleSetTitle = (e: any) => {
-            if (e.detail) {
-                if (typeof e.detail === 'string') {
-                    setOverrideData({ title: e.detail });
-                } else if (typeof e.detail === 'object' && e.detail.title) {
-                    setOverrideData({ title: e.detail.title, logo: e.detail.logo });
+        const handleSetTitle = (e: Event) => {
+            const customEvent = e as CustomEvent<HeaderData | string>;
+            if (customEvent.detail) {
+                if (typeof customEvent.detail === 'string') {
+                    setOverrideData({ title: customEvent.detail });
+                } else if (typeof customEvent.detail === 'object' && customEvent.detail.title) {
+                    setOverrideData({ title: customEvent.detail.title, logo: customEvent.detail.logo });
                 }
             } else {
                 setOverrideData(null);
@@ -126,6 +128,8 @@ export function Header() {
                         }}
                     />
                 </div>
+
+                <ThemeToggle />
 
                 <button className="header-icon-btn" title="Notificações">
                     <Bell size={16} />

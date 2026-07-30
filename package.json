@@ -16,6 +16,7 @@
     "convert-icon": "node scripts/convert-icon.js"
   },
   "dependencies": {
+    "@radix-ui/react-slider": "^1.4.7",
     "@supabase/supabase-js": "^2.89.0",
     "dotenv": "^17.2.3",
     "electron-is-dev": "^3.0.1",

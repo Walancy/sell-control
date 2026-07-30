@@ -111,6 +111,8 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
     const elements = [...(slide.elements || [])].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
     const bgGradient = getThemeGradient(slide.theme);
 
+    const effects = (config as any).effects || {};
+
     // Keyboard shortcuts: Delete/Backspace removes the selected element, arrow keys nudge its position.
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -397,6 +399,31 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
                     </div>
                 )}
 
+                {/* Vignette Overlay Layer */}
+                {effects.vignette > 0 && (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                        background: `radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, ${(effects.vignette / 100) * 0.95}) 100%)`
+                    }} />
+                )}
+
+                {/* Grain / Noise Overlay Layer */}
+                {effects.grain > 0 && (
+                    <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                        opacity: (effects.grain / 100) * 0.75,
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+                        backgroundRepeat: 'repeat',
+                        mixBlendMode: 'overlay'
+                    }} />
+                )}
+
                 {/* Main Content Layout Container */}
                 <div
                     style={{
@@ -558,6 +585,118 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
                     const isSelected = selectedElementId === el.id;
                     const zIndex = 10 + (el.zIndex ?? 0);
                     const onCornerMouseDown = (corner: Corner, e: React.MouseEvent) => handleResizeMouseDown(el, corner, e);
+
+                    if (['rectangle', 'ellipse', 'line', 'arrow', 'polygon', 'star', 'pen'].includes(el.type)) {
+                        return (
+                            <div
+                                key={el.id}
+                                onMouseDown={(e) => handleMouseDown(el.id, e)}
+                                style={{
+                                    position: 'absolute',
+                                    left: `${el.x}%`,
+                                    top: `${el.y}%`,
+                                    width: `${el.width || 15}%`,
+                                    height: `${el.height || 15}%`,
+                                    zIndex,
+                                    cursor: 'move',
+                                    userSelect: 'none',
+                                    boxSizing: 'border-box',
+                                    transform: `rotate(${el.rotation ?? 0}deg)`,
+                                    border: isSelected ? '2px solid #3b82f6' : '1px dashed transparent',
+                                    borderRadius: '4px'
+                                }}
+                            >
+                                {isSelected && <ResizeHandles onCornerMouseDown={onCornerMouseDown} />}
+
+                                {el.type === 'rectangle' && (
+                                    <div style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        backgroundColor: el.bgColor || '#ff6b00',
+                                        border: `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ffffff'}`,
+                                        borderRadius: `${el.borderRadius ?? 8}px`
+                                    }} />
+                                )}
+
+                                {el.type === 'ellipse' && (
+                                    <div style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        backgroundColor: el.bgColor || '#007af5',
+                                        border: `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ffffff'}`,
+                                        borderRadius: '50%'
+                                    }} />
+                                )}
+
+                                {el.type === 'line' && (
+                                    <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
+                                        <line
+                                            x1="0"
+                                            y1="50%"
+                                            x2="100%"
+                                            y2="50%"
+                                            stroke={el.borderColor || '#ffffff'}
+                                            strokeWidth={el.borderWidth ?? 3}
+                                            strokeDasharray={el.borderStyle === 'dashed' ? '6 4' : 'none'}
+                                        />
+                                    </svg>
+                                )}
+
+                                {el.type === 'arrow' && (
+                                    <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
+                                        <defs>
+                                            <marker id={`arrow_${el.id}`} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                                <polygon points="0 0, 10 3.5, 0 7" fill={el.borderColor || '#ffffff'} />
+                                            </marker>
+                                        </defs>
+                                        <line
+                                            x1="0"
+                                            y1="50%"
+                                            x2="90%"
+                                            y2="50%"
+                                            stroke={el.borderColor || '#ffffff'}
+                                            strokeWidth={el.borderWidth ?? 3}
+                                            markerEnd={`url(#arrow_${el.id})`}
+                                        />
+                                    </svg>
+                                )}
+
+                                {el.type === 'polygon' && (
+                                    <svg viewBox="0 0 100 100" width="100%" height="100%">
+                                        <polygon
+                                            points="50,5 95,95 5,95"
+                                            fill={el.bgColor || '#10b981'}
+                                            stroke={el.borderColor || '#ffffff'}
+                                            strokeWidth={el.borderWidth ?? 2}
+                                        />
+                                    </svg>
+                                )}
+
+                                {el.type === 'star' && (
+                                    <svg viewBox="0 0 24 24" width="100%" height="100%">
+                                        <polygon
+                                            points="12,2 15,9 22,9 16,14 18,21 12,17 6,21 8,14 2,9 9,9"
+                                            fill={el.bgColor || '#eab308'}
+                                            stroke={el.borderColor || '#ffffff'}
+                                            strokeWidth={el.borderWidth ?? 1}
+                                        />
+                                    </svg>
+                                )}
+
+                                {el.type === 'pen' && (
+                                    <svg viewBox="0 0 100 100" width="100%" height="100%" style={{ overflow: 'visible' }}>
+                                        <path
+                                            d={el.text || "M 10 80 Q 50 10 90 80"}
+                                            fill="none"
+                                            stroke={el.textColor || '#3b82f6'}
+                                            strokeWidth={el.borderWidth ?? 3}
+                                            strokeLinecap="round"
+                                        />
+                                    </svg>
+                                )}
+                            </div>
+                        );
+                    }
 
                     if (el.type === 'coupon') {
                         const borderStyle = el.borderStyle ?? 'dashed';
@@ -769,7 +908,7 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
 const zoomBtnStyle: React.CSSProperties = {
     width: '22px',
     height: '22px',
-    borderRadius: '5px',
+    borderRadius: '50%',
     border: 'none',
     backgroundColor: '#141416',
     color: 'rgba(255,255,255,0.7)',

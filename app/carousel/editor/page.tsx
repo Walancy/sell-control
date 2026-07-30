@@ -2,26 +2,25 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-    ArrowLeft,
-    Save,
-    Type,
-    Square,
-    EyeOff,
-    ImagePlus,
-    Ticket,
-    Undo2,
-    Redo2
-} from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { supabase } from '@/lib/supabase';
-import { HeroSlideData, BannerElement } from '@/lib/types/bannerEditor';
 import { BannerCanvasPreview } from '@/components/carousel/editor/BannerCanvasPreview';
-import { BannerSidebarEditor } from '@/components/carousel/editor/BannerSidebarEditor';
-import { SelectCouponModal } from '@/components/carousel/editor/SelectCouponModal';
+import { HeroSlideData, BannerElement } from '@/lib/types/bannerEditor';
+import { FigmaTabHeader, TabId } from '@/components/carousel/editor/FigmaTabHeader';
+import { FigmaBackgroundTab } from '@/components/carousel/editor/FigmaBackgroundTab';
+import { FigmaFloatingToolbar } from '@/components/carousel/editor/FigmaFloatingToolbar';
+import { FigmaSidebarPanel } from '@/components/carousel/editor/FigmaSidebarPanel';
+import { FigmaEditorFooter } from '@/components/carousel/editor/FigmaEditorFooter';
+import { BackgroundConfig } from '@/components/carousel/editor/background/types';
 
-const DEFAULT_CONFIG = { imagePositionX: 50, imagePositionY: 50, imageScale: 100, imageRotation: 0, overlayOpacity: 40 };
+const DEFAULT_CONFIG = {
+    imagePositionX: 50,
+    imagePositionY: 50,
+    imageScale: 100,
+    imageRotation: 0,
+    overlayOpacity: 40
+};
 
 export default function BannerEditorPage() {
     return (
@@ -32,15 +31,58 @@ export default function BannerEditorPage() {
 }
 
 function BannerEditorPageContent() {
-    const router = useRouter();
     const searchParams = useSearchParams();
     const slideId = searchParams.get('id');
 
-    const [loading, setLoading] = useState(false);
+    const canvasRef = useRef<HTMLDivElement>(null);
+
     const [saving, setSaving] = useState(false);
     const [mounted, setMounted] = useState(false);
+    const [activeTab, setActiveTab] = useState<TabId>('fundo');
+    const [activeTool, setActiveTool] = useState<string>('select');
     const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-    const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+    const [editingTextId, setEditingTextId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const link = document.createElement('link');
+        link.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Dancing+Script:wght@700&family=Fira+Code:wght@400;600&family=Inter:wght@300;400;600;700;800&family=Montserrat:wght@400;600;800&family=Oswald:wght@500;700&family=Outfit:wght@400;600;700&family=Pacifico&family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@400;600;700&family=Raleway:wght@400;700&family=Roboto:wght@400;500;700&display=swap';
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+    }, []);
+
+    // Master Background Configuration State
+    const [bgConfig, setBgConfig] = useState<BackgroundConfig>({
+        type: 'solid',
+        solidColor: '#ff6b00',
+        solidOpacity: 100,
+        gradientType: 'linear',
+        gradientAngle: 90,
+        gradientStops: [
+            { id: '1', color: '#ff6b00', position: 0 },
+            { id: '2', color: '#007af5', position: 100 }
+        ],
+        imageUrl: '',
+        imageFit: 'cover',
+        imageScale: 100,
+        imageBlur: 0,
+        imageOverlay: 0,
+        videoUrl: '',
+        videoLoop: true,
+        videoAutoplay: true,
+        videoMute: true,
+        videoSpeed: 1.0,
+        videoOverlay: 30,
+        videoBlur: 0,
+        patternType: 'grid',
+        patternColor: '#ffffff',
+        patternSize: 16,
+        patternSpacing: 10,
+        patternRotation: 0,
+        patternOpacity: 20,
+        effects: { blur: 0, brightness: 100, contrast: 100, saturation: 100, vignette: 0, grain: 0 },
+        activeBreakpoint: 'desktop'
+    });
 
     const [slide, setSlide] = useState<HeroSlideData>({
         theme: 'brand-dark',
@@ -56,172 +98,42 @@ function BannerEditorPageContent() {
         config: DEFAULT_CONFIG
     });
 
-    // Undo/Redo history. Rapid-fire updates (drag/scrub) within COMMIT_MERGE_WINDOW_MS
-    // collapse into a single undo step instead of one step per pixel moved.
     const [past, setPast] = useState<HeroSlideData[]>([]);
     const [future, setFuture] = useState<HeroSlideData[]>([]);
-    const lastCommitTimeRef = useRef(0);
-    const COMMIT_MERGE_WINDOW_MS = 500;
-
-    const commitSlide = (updater: (prev: HeroSlideData) => HeroSlideData) => {
-        const now = Date.now();
-        const shouldPush = now - lastCommitTimeRef.current > COMMIT_MERGE_WINDOW_MS;
-        lastCommitTimeRef.current = now;
-        setSlide(prev => {
-            if (shouldPush) {
-                setPast(p => [...p.slice(-49), prev]);
-                setFuture([]);
-            }
-            return updater(prev);
-        });
-    };
-
-    const handleUndo = () => {
-        setPast(p => {
-            if (p.length === 0) return p;
-            const last = p[p.length - 1];
-            setFuture(f => [slide, ...f]);
-            setSlide(last);
-            return p.slice(0, -1);
-        });
-    };
-
-    const handleRedo = () => {
-        setFuture(f => {
-            if (f.length === 0) return f;
-            const next = f[0];
-            setPast(p => [...p, slide]);
-            setSlide(next);
-            return f.slice(1);
-        });
-    };
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
-    // Global Ctrl/Cmd+Z (undo) and Ctrl/Cmd+Shift+Z or Ctrl+Y (redo) shortcuts.
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement | null;
-            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-            if (!(e.ctrlKey || e.metaKey)) return;
-
-            if (e.key.toLowerCase() === 'z') {
-                e.preventDefault();
-                if (e.shiftKey) handleRedo(); else handleUndo();
-            } else if (e.key.toLowerCase() === 'y') {
-                e.preventDefault();
-                handleRedo();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [slide, past, future]);
-
     useEffect(() => {
         if (!slideId) return;
         const fetchSlide = async () => {
-            setLoading(true);
             try {
                 const { data, error } = await supabase.from('hero_slides').select('*').eq('id', slideId).single();
                 if (!error && data) {
-                    setSlide({
-                        ...data,
-                        elements: data.elements || [],
-                        config: data.config || DEFAULT_CONFIG
-                    });
-                    setPast([]);
-                    setFuture([]);
+                    setSlide({ ...data, elements: data.elements || [], config: data.config || DEFAULT_CONFIG });
                 }
             } catch (err) {
                 console.error('Error loading slide:', err);
-            } finally {
-                setLoading(false);
             }
         };
         fetchSlide();
     }, [slideId]);
 
-    const handleUpdateSlide = (updates: Partial<HeroSlideData>) => {
-        commitSlide(prev => ({ ...prev, ...updates }));
+    const handleUndo = () => {
+        if (past.length === 0) return;
+        const last = past[past.length - 1];
+        setFuture(f => [slide, ...f]);
+        setSlide(last);
+        setPast(p => p.slice(0, -1));
     };
 
-    const handleAddElement = (type: 'button' | 'hotspot' | 'text' | 'image') => {
-        const currentElements = slide.elements || [];
-        const offset = currentElements.filter(el => el.type === type).length * 4;
-        const maxZ = currentElements.reduce((max, el) => Math.max(max, el.zIndex ?? 0), 0);
-
-        const base = {
-            id: `${type}-${Date.now()}`,
-            x: 10 + offset,
-            y: 10 + offset,
-            zIndex: maxZ + 1
-        };
-
-        let newEl: BannerElement;
-        switch (type) {
-            case 'button':
-                newEl = { ...base, type, width: 25, height: 15, label: 'COMPRAR AGORA', url: '/produtos', bgColor: '#ff6b00', textColor: '#ffffff' };
-                break;
-            case 'hotspot':
-                newEl = { ...base, type, width: 30, height: 30, url: '/ofertas' };
-                break;
-            case 'text':
-                newEl = { ...base, type, width: 40, height: 12, text: 'Texto livre', fontSize: 20, fontWeight: 800, textColor: '#ffffff', textAlign: 'left' };
-                break;
-            case 'image':
-            default:
-                newEl = { ...base, type: 'image', width: 25, height: 25 };
-                break;
-        }
-
-        commitSlide(prev => ({ ...prev, elements: [...(prev.elements || []), newEl] }));
-        setSelectedElementId(newEl.id);
-    };
-
-    const handleUpdateElement = (id: string, updated: Partial<BannerElement>) => {
-        commitSlide(prev => ({
-            ...prev,
-            elements: (prev.elements || []).map(el => el.id === id ? { ...el, ...updated } : el)
-        }));
-    };
-
-    const handleRemoveElement = (id: string) => {
-        commitSlide(prev => ({
-            ...prev,
-            elements: (prev.elements || []).filter(el => el.id !== id)
-        }));
-        if (selectedElementId === id) setSelectedElementId(null);
-    };
-
-    const handleDuplicateElement = (id: string) => {
-        const el = (slide.elements || []).find(item => item.id === id);
-        if (!el) return;
-        const newId = `${el.type}-${Date.now()}`;
-        const maxZ = (slide.elements || []).reduce((max, item) => Math.max(max, item.zIndex ?? 0), 0);
-        const newEl: BannerElement = {
-            ...el,
-            id: newId,
-            x: Math.min(100, (el.x ?? 0) + 4),
-            y: Math.min(100, (el.y ?? 0) + 4),
-            zIndex: maxZ + 1
-        };
-        commitSlide(prev => ({ ...prev, elements: [...(prev.elements || []), newEl] }));
-        setSelectedElementId(newId);
-    };
-
-    const handleReorderElement = (id: string, direction: 'up' | 'down') => {
-        commitSlide(prev => {
-            const arr = [...(prev.elements || [])].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
-            const idx = arr.findIndex(el => el.id === id);
-            if (idx === -1) return prev;
-            const swapIdx = direction === 'up' ? idx + 1 : idx - 1;
-            if (swapIdx < 0 || swapIdx >= arr.length) return prev;
-            [arr[idx], arr[swapIdx]] = [arr[swapIdx], arr[idx]];
-            return { ...prev, elements: arr.map((el, i) => ({ ...el, zIndex: i })) };
-        });
+    const handleRedo = () => {
+        if (future.length === 0) return;
+        const next = future[0];
+        setPast(p => [...p, slide]);
+        setSlide(next);
+        setFuture(f => f.slice(1));
     };
 
     const handleSave = async () => {
@@ -233,232 +145,768 @@ function BannerEditorPageContent() {
                 await supabase.from('hero_slides').insert([slide]);
             }
             alert('Banner salvo com sucesso!');
-            router.push('/carousel');
         } catch (err) {
             console.error('Error saving slide:', err);
-            alert('Erro ao salvar banner.');
         } finally {
             setSaving(false);
         }
     };
 
-    const selectedElement = (slide.elements || []).find(el => el.id === selectedElementId);
+    const handleSelectTool = (toolId: string) => {
+        setActiveTool(toolId);
+        if (toolId === 'select') return;
+
+        const newId = `el_${Date.now()}`;
+        let newElement: BannerElement;
+
+        const baseProps = {
+            id: newId,
+            x: 35 + (((slide.elements?.length || 0) * 4) % 30),
+            y: 30 + (((slide.elements?.length || 0) * 4) % 30),
+            zIndex: (slide.elements?.length || 0) + 1,
+            opacity: 100
+        };
+
+        switch (toolId) {
+            case 'rectangle':
+                newElement = {
+                    ...baseProps,
+                    type: 'rectangle',
+                    width: 25,
+                    height: 35,
+                    bgColor: '#ff6b00',
+                    borderColor: '#ffffff',
+                    borderWidth: 2,
+                    borderRadius: 8
+                };
+                break;
+            case 'ellipse':
+                newElement = {
+                    ...baseProps,
+                    type: 'ellipse',
+                    width: 20,
+                    height: 35,
+                    bgColor: '#007af5',
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                };
+                break;
+            case 'line':
+                newElement = {
+                    ...baseProps,
+                    type: 'line',
+                    width: 30,
+                    height: 10,
+                    borderColor: '#ffffff',
+                    borderWidth: 3
+                };
+                break;
+            case 'arrow':
+                newElement = {
+                    ...baseProps,
+                    type: 'arrow',
+                    width: 30,
+                    height: 15,
+                    borderColor: '#ffffff',
+                    borderWidth: 3
+                };
+                break;
+            case 'polygon':
+                newElement = {
+                    ...baseProps,
+                    type: 'polygon',
+                    width: 20,
+                    height: 35,
+                    bgColor: '#10b981',
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                };
+                break;
+            case 'star':
+                newElement = {
+                    ...baseProps,
+                    type: 'star',
+                    width: 20,
+                    height: 35,
+                    bgColor: '#eab308',
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                };
+                break;
+            case 'pen':
+                newElement = {
+                    ...baseProps,
+                    type: 'pen',
+                    width: 25,
+                    height: 30,
+                    textColor: '#3b82f6',
+                    borderWidth: 3,
+                    text: 'M 10 80 Q 50 10 90 80'
+                };
+                break;
+            case 'text':
+            default:
+                newElement = {
+                    ...baseProps,
+                    type: 'text',
+                    width: 35,
+                    height: 20,
+                    text: 'Novo Texto',
+                    fontSize: 22,
+                    textColor: '#ffffff',
+                    fontWeight: 700
+                };
+                break;
+        }
+
+        setPast(p => [...p, slide]);
+        setFuture([]);
+
+        setSlide(prev => ({
+            ...prev,
+            elements: [...(prev.elements || []), newElement]
+        }));
+
+        setSelectedElementId(newId);
+        setActiveTool('select');
+    };
+
+    const handleUpdateElement = (id: string, updated: Partial<BannerElement>) => {
+        setSlide(prev => ({
+            ...prev,
+            elements: (prev.elements || []).map(el => el.id === id ? { ...el, ...updated } : el)
+        }));
+    };
+
+    const handleDeleteElement = (id: string) => {
+        setPast(p => [...p, slide]);
+        setFuture([]);
+        setSlide(prev => ({
+            ...prev,
+            elements: (prev.elements || []).filter(el => el.id !== id)
+        }));
+        if (selectedElementId === id) {
+            setSelectedElementId(null);
+        }
+    };
+
+    // Keyboard Delete Listener
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (!selectedElementId) return;
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                handleDeleteElement(selectedElementId);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedElementId]);
+
+    // Mouse Drag to Move Element
+    const handleElementMouseDown = (id: string, e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('[data-resize-handle]')) return;
+        e.stopPropagation();
+        e.preventDefault();
+        setSelectedElementId(id);
+
+        const targetEl = (slide.elements || []).find(item => item.id === id);
+        if (!targetEl || !canvasRef.current) return;
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startElX = targetEl.x ?? 0;
+        const startElY = targetEl.y ?? 0;
+        const rect = canvasRef.current.getBoundingClientRect();
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+            if (moveEvent.buttons === 0) {
+                handleMouseUp();
+                return;
+            }
+            if (!canvasRef.current) return;
+            const deltaX = moveEvent.clientX - startX;
+            const deltaY = moveEvent.clientY - startY;
+            const deltaXPercent = (deltaX / rect.width) * 100;
+            const deltaYPercent = (deltaY / rect.height) * 100;
+
+            const newX = Math.round(Math.min(95, Math.max(-10, startElX + deltaXPercent)));
+            const newY = Math.round(Math.min(95, Math.max(-10, startElY + deltaYPercent)));
+
+            handleUpdateElement(id, { x: newX, y: newY });
+        };
+
+        const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    // Mouse Drag on Corner Handles to Resize Element
+    const handleCornerResizeMouseDown = (id: string, corner: 'nw' | 'ne' | 'sw' | 'se', e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+
+        const targetEl = (slide.elements || []).find(item => item.id === id);
+        if (!targetEl || !canvasRef.current) return;
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startW = targetEl.width || 15;
+        const startH = targetEl.height || 15;
+        const startElX = targetEl.x ?? 0;
+        const startElY = targetEl.y ?? 0;
+        const rect = canvasRef.current.getBoundingClientRect();
+
+        const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+            if (moveEvent.buttons === 0) {
+                handleMouseUp();
+                return;
+            }
+            if (!canvasRef.current) return;
+            const deltaXPercent = ((moveEvent.clientX - startX) / rect.width) * 100;
+            const deltaYPercent = ((moveEvent.clientY - startY) / rect.height) * 100;
+
+            let newW = startW;
+            let newH = startH;
+            let newX = startElX;
+            let newY = startElY;
+
+            if (corner.includes('e')) {
+                newW = Math.max(3, startW + deltaXPercent);
+            }
+            if (corner.includes('w')) {
+                newW = Math.max(3, startW - deltaXPercent);
+                newX = startElX + (startW - newW);
+            }
+            if (corner.includes('s')) {
+                newH = Math.max(3, startH + deltaYPercent);
+            }
+            if (corner.includes('n')) {
+                newH = Math.max(3, startH - deltaYPercent);
+                newY = startElY + (startH - newH);
+            }
+
+            handleUpdateElement(id, {
+                width: Math.round(newW),
+                height: Math.round(newH),
+                x: Math.round(newX),
+                y: Math.round(newY)
+            });
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    // Mouse Drag on Rotation Handle to Rotate Element
+    const handleRotateMouseDown = (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+
+        const targetEl = (slide.elements || []).find(item => item.id === id);
+        if (!targetEl || !canvasRef.current) return;
+
+        const rect = canvasRef.current.getBoundingClientRect();
+        const elCenterX = rect.left + ((targetEl.x + (targetEl.width || 15) / 2) / 100) * rect.width;
+        const elCenterY = rect.top + ((targetEl.y + (targetEl.height || 15) / 2) / 100) * rect.height;
+
+        const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+            if (moveEvent.buttons === 0) {
+                handleMouseUp();
+                return;
+            }
+            const radians = Math.atan2(moveEvent.clientX - elCenterX, -(moveEvent.clientY - elCenterY));
+            let degrees = Math.round(radians * (180 / Math.PI));
+            if (degrees < 0) degrees += 360;
+
+            handleUpdateElement(id, { rotation: degrees });
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    // Calculate Dynamic Canvas Style & Background
+    const getCanvasStyle = (): React.CSSProperties => {
+        const { type, solidColor, solidOpacity, gradientType, gradientAngle, gradientStops, effects } = bgConfig;
+
+        let backgroundStyle: React.CSSProperties = {};
+
+        if (type === 'solid') {
+            backgroundStyle = {
+                backgroundColor: solidColor,
+                opacity: solidOpacity / 100
+            };
+        } else if (type === 'gradient') {
+            const stopsStr = gradientStops.map(s => `${s.color} ${s.position}%`).join(', ');
+            const gType = gradientType || 'linear';
+            if (gType === 'radial') {
+                backgroundStyle = { background: `radial-gradient(circle at center, ${stopsStr})` };
+            } else if (gType === 'conic') {
+                backgroundStyle = { background: `conic-gradient(from ${gradientAngle}deg at 50% 50%, ${stopsStr})` };
+            } else {
+                backgroundStyle = { background: `linear-gradient(${gradientAngle}deg, ${stopsStr})` };
+            }
+        } else if (type === 'pattern') {
+            const sz = bgConfig.patternSize || 24;
+            const op = (bgConfig.patternOpacity || 30) / 100;
+            const hex = bgConfig.patternColor || '#ffffff';
+
+            let patternImg = '';
+            if (bgConfig.patternType === 'dots') {
+                patternImg = `radial-gradient(${hex} 1.5px, transparent 1.5px)`;
+            } else if (bgConfig.patternType === 'lines') {
+                patternImg = `repeating-linear-gradient(45deg, ${hex}, ${hex} 2px, transparent 2px, transparent ${Math.max(6, sz / 2)}px)`;
+            } else if (bgConfig.patternType === 'checker') {
+                patternImg = `repeating-conic-gradient(${hex} 0% 25%, transparent 0% 50%)`;
+            } else if (bgConfig.patternType === 'geometric') {
+                patternImg = `radial-gradient(${hex} 2px, transparent 2px), linear-gradient(to right, ${hex} 1px, transparent 1px)`;
+            } else if (bgConfig.patternType === 'waves') {
+                patternImg = `repeating-radial-gradient(circle at 0 0, transparent 0, ${hex} 4px, transparent 8px)`;
+            } else if (bgConfig.patternType === 'hexagon') {
+                patternImg = `radial-gradient(circle, ${hex} 25%, transparent 26%), radial-gradient(circle, ${hex} 25%, transparent 26%)`;
+            } else if (bgConfig.patternType === 'noise') {
+                patternImg = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`;
+            } else {
+                // grid default
+                patternImg = `linear-gradient(to right, ${hex} 1px, transparent 1px), linear-gradient(to bottom, ${hex} 1px, transparent 1px)`;
+            }
+
+            backgroundStyle = {
+                backgroundColor: '#151515',
+                backgroundImage: patternImg,
+                backgroundSize: `${sz}px ${sz}px`,
+                opacity: op
+            };
+        } else {
+            backgroundStyle = { backgroundColor: '#131315' };
+        }
+
+        const filterStr = `brightness(${effects.brightness}%) contrast(${effects.contrast}%) saturate(${effects.saturation}%) blur(${effects.blur}px)`;
+
+        return {
+            ...backgroundStyle,
+            filter: filterStr,
+            transition: 'all 0.2s ease-out'
+        };
+    };
+
+    // Calculate Viewport Container Width
+    const getCanvasWidth = () => {
+        if (bgConfig.activeBreakpoint === 'tablet') return '768px';
+        if (bgConfig.activeBreakpoint === 'mobile') return '375px';
+        return '100%';
+    };
 
     return (
-        <AppLayout title="Studio Editor de Banner">
-            <div style={{ padding: '1.25rem 1.5rem', paddingBottom: '5rem' }}>
-                {/* 2-Column Studio Grid Layout */}
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 320px',
-                    gap: '1.5rem',
-                    alignItems: 'start'
-                }}>
-                    {/* Main Left Column (Clean Interactive Canvas Area) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        <BannerCanvasPreview
-                            slide={slide}
-                            selectedElementId={selectedElementId}
-                            onSelectElement={setSelectedElementId}
-                            onUpdateConfig={(cfg) => commitSlide(prev => ({ ...prev, config: cfg }))}
-                            onUpdateElement={handleUpdateElement}
-                            onDeleteElement={handleRemoveElement}
-                        />
-                    </div>
-
-                    {/* Right Column: Pro Sidebar Editing Panel */}
-                    <div style={{ position: 'sticky', top: '1rem' }}>
-                        <BannerSidebarEditor
-                            slide={slide}
-                            selectedElement={selectedElement}
-                            onUpdateSlide={handleUpdateSlide}
-                            onUpdateConfig={(cfg) => commitSlide(prev => ({ ...prev, config: cfg }))}
-                            onUpdateElement={handleUpdateElement}
-                            onDeleteElement={handleRemoveElement}
-                            onDuplicateElement={handleDuplicateElement}
-                            onSelectElement={setSelectedElementId}
-                            onReorderElement={handleReorderElement}
-                            onChangeImageUrl={(url) => commitSlide(prev => ({ ...prev, image_url: url }))}
-                            onAddElement={handleAddElement}
-                            onOpenSelectCouponModal={() => setIsCouponModalOpen(true)}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {/* Modal for selecting active coupons to add as draggable cards */}
-            <SelectCouponModal
-                isOpen={isCouponModalOpen}
-                onClose={() => setIsCouponModalOpen(false)}
-                onSelectCoupon={(coupon) => {
-                    const maxZ = (slide.elements || []).reduce((max, el) => Math.max(max, el.zIndex ?? 0), 0);
-                    const newCouponEl: BannerElement = {
-                        id: `coupon-${Date.now()}`,
-                        type: 'coupon',
-                        x: 68,
-                        y: 25,
-                        width: 22,
-                        height: 35,
-                        zIndex: maxZ + 1,
-                        code: coupon.code,
-                        val: coupon.val,
-                        min: coupon.min
-                    };
-                    commitSlide(prev => ({
-                        ...prev,
-                        elements: [...(prev.elements || []), newCouponEl]
-                    }));
-                    setSelectedElementId(newCouponEl.id);
-                }}
-            />
-
-            {/* Portal Fixed Bottom Footer */}
-            {mounted && typeof document !== 'undefined' && document.getElementById('app-footer-container') ? createPortal(
+        <AppLayout noScroll title="Carrossel Inicial & Agendamento">
+            <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 270px',
+                height: '100%',
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+                gap: 0
+            }}>
+                {/* Main Workspace Left Column */}
                 <div style={{
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '100%',
-                    gap: '1rem'
+                    flexDirection: 'column',
+                    padding: '12px 16px',
+                    gap: '12px',
+                    overflowY: 'auto',
+                    position: 'relative'
                 }}>
-                    {/* Left: Voltar + Undo/Redo */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <button
-                            type="button"
-                            onClick={() => router.push('/carousel')}
+                    {/* Top Canvas Preview Container */}
+                    <div style={{
+                        width: '100%',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        flexShrink: 0
+                    }}>
+                        <div
+                            ref={canvasRef}
+                            onClick={(e) => {
+                                // Only deselect if clicking directly on canvas container background
+                                if (e.target === canvasRef.current) {
+                                    setSelectedElementId(null);
+                                }
+                            }}
                             style={{
-                                display: 'inline-flex',
+                                width: getCanvasWidth(),
+                                maxWidth: '100%',
+                                height: '280px',
+                                borderRadius: '12px',
+                                border: 'none',
+                                position: 'relative',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
                                 alignItems: 'center',
-                                gap: '8px',
-                                height: '38px',
-                                padding: '0 16px',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(255, 255, 255, 0.12)',
-                                backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                                color: '#ffffff',
-                                fontSize: '13px',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease'
+                                justifyContent: 'center',
+                                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                                transition: 'width 0.3s ease-in-out',
+                                ...getCanvasStyle()
                             }}
                         >
-                            <ArrowLeft size={16} />
-                            <span>Voltar</span>
-                        </button>
+                            {/* Image background if image type */}
+                            {bgConfig.type === 'image' && bgConfig.imageUrl && (
+                                <div style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    overflow: 'hidden',
+                                    zIndex: 0
+                                }}>
+                                    <div style={{
+                                        position: 'absolute',
+                                        inset: 0,
+                                        backgroundImage: `url(${bgConfig.imageUrl})`,
+                                        backgroundSize: bgConfig.imageFit === 'repeat' ? 'auto' : (bgConfig.imageFit || 'cover'),
+                                        backgroundRepeat: bgConfig.imageFit === 'repeat' ? 'repeat' : 'no-repeat',
+                                        backgroundPosition: 'center',
+                                        transform: `scale(${(bgConfig.imageScale || 100) / 100})`,
+                                        filter: bgConfig.imageBlur ? `blur(${bgConfig.imageBlur}px)` : 'none',
+                                        transition: 'transform 0.15s ease, filter 0.15s ease'
+                                    }} />
 
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                            <button
-                                type="button"
-                                title="Desfazer (Ctrl+Z)"
-                                onClick={handleUndo}
-                                disabled={past.length === 0}
-                                style={{
-                                    width: '38px',
-                                    height: '38px',
-                                    borderRadius: '8px',
-                                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                                    color: past.length === 0 ? 'rgba(255,255,255,0.25)' : '#ffffff',
-                                    cursor: past.length === 0 ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}
-                            >
-                                <Undo2 size={16} />
-                            </button>
-                            <button
-                                type="button"
-                                title="Refazer (Ctrl+Shift+Z)"
-                                onClick={handleRedo}
-                                disabled={future.length === 0}
-                                style={{
-                                    width: '38px',
-                                    height: '38px',
-                                    borderRadius: '8px',
-                                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                                    color: future.length === 0 ? 'rgba(255,255,255,0.25)' : '#ffffff',
-                                    cursor: future.length === 0 ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}
-                            >
-                                <Redo2 size={16} />
-                            </button>
+                                    {/* Dark Overlay Layer */}
+                                    {bgConfig.imageOverlay > 0 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            backgroundColor: '#000000',
+                                            opacity: (bgConfig.imageOverlay || 0) / 100,
+                                            pointerEvents: 'none',
+                                            zIndex: 1
+                                        }} />
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Video background if video type */}
+                            {bgConfig.type === 'video' && bgConfig.videoUrl && (
+                                <div style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    overflow: 'hidden',
+                                    zIndex: 0
+                                }}>
+                                    <video
+                                        src={bgConfig.videoUrl}
+                                        autoPlay={bgConfig.videoAutoplay}
+                                        loop={bgConfig.videoLoop}
+                                        muted={bgConfig.videoMute}
+                                        style={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: 'cover'
+                                        }}
+                                    />
+                                    {/* Video Dark Overlay Layer */}
+                                    {bgConfig.videoOverlay > 0 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            backgroundColor: '#000000',
+                                            opacity: (bgConfig.videoOverlay || 0) / 100,
+                                            pointerEvents: 'none',
+                                            zIndex: 1
+                                        }} />
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Vignette Overlay Layer */}
+                            {bgConfig.effects?.vignette > 0 && (
+                                <div style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    pointerEvents: 'none',
+                                    zIndex: 1,
+                                    background: `radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, ${(bgConfig.effects.vignette / 100) * 0.95}) 100%)`
+                                }} />
+                            )}
+
+                            {/* Grain / Noise Overlay Layer */}
+                            {bgConfig.effects?.grain > 0 && (
+                                <div style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    pointerEvents: 'none',
+                                    zIndex: 1,
+                                    opacity: (bgConfig.effects.grain / 100) * 0.75,
+                                    backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+                                    backgroundRepeat: 'repeat',
+                                    mixBlendMode: 'overlay'
+                                }} />
+                            )}
+
+                            {/* Canvas Banner Text Content */}
+                            <div style={{
+                                position: 'relative',
+                                zIndex: 2,
+                                textAlign: 'center',
+                                padding: '0 20px',
+                                color: '#ffffff'
+                            }}>
+                                {slide.title && (
+                                    <h2 style={{ fontSize: '22px', fontWeight: 500, marginBottom: '6px', letterSpacing: '-0.02em' }}>
+                                        {slide.title}
+                                    </h2>
+                                )}
+                                {slide.subtitle && (
+                                    <p style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.8)', fontWeight: 400 }}>
+                                        {slide.subtitle}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Canvas Elements Layer */}
+                            {(slide.elements || []).map((el) => {
+                                const isSelected = selectedElementId === el.id;
+                                const zIndex = 10 + (el.zIndex ?? 0);
+                                return (
+                                    <div
+                                        key={el.id}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedElementId(el.id);
+                                        }}
+                                        onMouseDown={(e) => {
+                                            e.stopPropagation();
+                                            handleElementMouseDown(el.id, e);
+                                        }}
+                                        style={{
+                                            position: 'absolute',
+                                            left: `${el.x}%`,
+                                            top: `${el.y}%`,
+                                            width: `${el.width || 15}%`,
+                                            height: `${el.height || 15}%`,
+                                            transform: el.rotation ? `rotate(${el.rotation}deg)` : 'none',
+                                            opacity: (el.opacity ?? 100) / 100,
+                                            zIndex,
+                                            cursor: 'grab',
+                                            userSelect: 'none',
+                                            boxSizing: 'border-box',
+                                            outline: isSelected ? '2px solid #007af5' : '1px dashed transparent',
+                                            outlineOffset: '2px',
+                                            borderRadius: `${el.borderRadius ?? 0}px`
+                                        }}
+                                    >
+                                        {el.type === 'rectangle' && (
+                                            <div style={{ width: '100%', height: '100%', backgroundColor: el.bgColor || '#ff6b00', border: `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ffffff'}`, borderRadius: `${el.borderRadius ?? 0}px` }} />
+                                        )}
+                                        {el.type === 'ellipse' && (
+                                            <div style={{ width: '100%', height: '100%', backgroundColor: el.bgColor || '#007af5', border: `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ffffff'}`, borderRadius: '50%' }} />
+                                        )}
+                                        {el.type === 'line' && (
+                                            <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
+                                                <line x1="0" y1="50%" x2="100%" y2="50%" stroke={el.borderColor || '#ffffff'} strokeWidth={el.borderWidth ?? 3} />
+                                            </svg>
+                                        )}
+                                        {el.type === 'arrow' && (
+                                            <svg width="100%" height="100%" style={{ overflow: 'visible' }}>
+                                                <defs>
+                                                    <marker id={`arr_${el.id}`} markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                                        <polygon points="0 0, 10 3.5, 0 7" fill={el.borderColor || '#ffffff'} />
+                                                    </marker>
+                                                </defs>
+                                                <line x1="0" y1="50%" x2="90%" y2="50%" stroke={el.borderColor || '#ffffff'} strokeWidth={el.borderWidth ?? 3} markerEnd={`url(#arr_${el.id})`} />
+                                            </svg>
+                                        )}
+                                        {el.type === 'polygon' && (
+                                            <svg viewBox="0 0 100 100" width="100%" height="100%">
+                                                <polygon points="50,5 95,95 5,95" fill={el.bgColor || '#10b981'} stroke={el.borderColor || '#ffffff'} strokeWidth={el.borderWidth ?? 2} />
+                                            </svg>
+                                        )}
+                                        {el.type === 'star' && (
+                                            <svg viewBox="0 0 24 24" width="100%" height="100%">
+                                                <polygon points="12,2 15,9 22,9 16,14 18,21 12,17 6,21 8,14 2,9 9,9" fill={el.bgColor || '#eab308'} stroke={el.borderColor || '#ffffff'} strokeWidth={el.borderWidth ?? 1} />
+                                            </svg>
+                                        )}
+                                        {el.type === 'pen' && (
+                                            <svg viewBox="0 0 100 100" width="100%" height="100%">
+                                                <path d={el.text || "M 10 80 Q 50 10 90 80"} fill="none" stroke={el.textColor || '#3b82f6'} strokeWidth={el.borderWidth ?? 3} strokeLinecap="round" />
+                                            </svg>
+                                        )}
+                                        {el.type === 'text' && (
+                                            editingTextId === el.id ? (
+                                                <textarea
+                                                    autoFocus
+                                                    value={el.text || ''}
+                                                    onChange={(e) => handleUpdateElement(el.id, { text: e.target.value })}
+                                                    onBlur={() => setEditingTextId(null)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Escape' || (e.key === 'Enter' && e.ctrlKey)) {
+                                                            setEditingTextId(null);
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        fontFamily: el.fontFamily || 'Inter, sans-serif',
+                                                        fontSize: `${el.fontSize || 24}px`,
+                                                        fontWeight: el.fontWeight || 600,
+                                                        fontStyle: el.fontStyle || 'normal',
+                                                        textDecoration: el.textDecoration || 'none',
+                                                        textTransform: el.textTransform || 'none',
+                                                        textAlign: el.textAlign || 'left',
+                                                        color: el.textColor || '#ffffff',
+                                                        letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : 'normal',
+                                                        lineHeight: el.lineHeight || 1.2,
+                                                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+                                                        border: '1px dashed #007af5',
+                                                        borderRadius: `${el.borderRadius ?? 4}px`,
+                                                        padding: el.textBgPadding ? `${el.textBgPadding}px` : '2px',
+                                                        outline: 'none',
+                                                        resize: 'none',
+                                                        boxSizing: 'border-box'
+                                                    }}
+                                                />
+                                            ) : (
+                                                <div
+                                                    onDoubleClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setEditingTextId(el.id);
+                                                    }}
+                                                    style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        fontFamily: el.fontFamily || 'Inter, sans-serif',
+                                                        fontSize: `${el.fontSize || 24}px`,
+                                                        fontWeight: el.fontWeight || 600,
+                                                        fontStyle: el.fontStyle || 'normal',
+                                                        textDecoration: el.textDecoration || 'none',
+                                                        textTransform: el.textTransform || 'none',
+                                                        textAlign: el.textAlign || 'left',
+                                                        color: el.textColor || '#ffffff',
+                                                        letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : 'normal',
+                                                        lineHeight: el.lineHeight || 1.2,
+                                                        backgroundColor: el.textBgColor || 'transparent',
+                                                        padding: el.textBgPadding ? `${el.textBgPadding}px` : '0px',
+                                                        borderRadius: `${el.borderRadius ?? 0}px`,
+                                                        WebkitTextStroke: el.textStrokeWidth ? `${el.textStrokeWidth}px ${el.textStrokeColor || '#000000'}` : 'none',
+                                                        boxSizing: 'border-box',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: el.textAlign === 'center' ? 'center' : (el.textAlign === 'right' ? 'flex-end' : 'flex-start'),
+                                                        wordBreak: 'break-word',
+                                                        whiteSpace: 'pre-wrap'
+                                                    }}
+                                                >
+                                                    {el.text || 'Novo Texto'}
+                                                </div>
+                                            )
+                                        )}
+
+                                        {/* Selection Handles (Rotation & 4 Corners) */}
+                                        {isSelected && (
+                                            <>
+                                                {/* Stem line & Top Center Circular Rotation Handle */}
+                                                <div style={{ position: 'absolute', top: -16, left: '50%', width: 1.5, height: 14, backgroundColor: '#007af5', transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: 99 }} />
+                                                <div
+                                                    data-resize-handle="true"
+                                                    onMouseDown={(e) => handleRotateMouseDown(el.id, e)}
+                                                    style={{
+                                                        position: 'absolute',
+                                                        top: -24,
+                                                        left: '50%',
+                                                        transform: 'translateX(-50%)',
+                                                        width: 12,
+                                                        height: 12,
+                                                        background: '#007af5',
+                                                        border: '2px solid #ffffff',
+                                                        borderRadius: '50%',
+                                                        cursor: 'grab',
+                                                        zIndex: 100
+                                                    }}
+                                                    title="Rotacionar Forma"
+                                                />
+
+                                                {/* 4 Corner Resize Handles */}
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'nw', e)} style={{ position: 'absolute', top: -5, left: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nwse-resize', zIndex: 100 }} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'ne', e)} style={{ position: 'absolute', top: -5, right: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nesw-resize', zIndex: 100 }} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'sw', e)} style={{ position: 'absolute', bottom: -5, left: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nesw-resize', zIndex: 100 }} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'se', e)} style={{ position: 'absolute', bottom: -5, right: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nwse-resize', zIndex: 100 }} />
+                                            </>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    {/* Center: Quick-add tools */}
+                    {/* Under-canvas Toolbar Row */}
                     <div style={{
+                        position: 'relative',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
-                        padding: '4px',
-                        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-                        borderRadius: '10px',
-                        border: '1px solid rgba(255, 255, 255, 0.08)'
+                        justifyContent: 'space-between',
+                        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                        paddingBottom: '6px',
+                        margin: '0 8px',
+                        flexShrink: 0
                     }}>
-                        {([
-                            { type: 'text' as const, label: 'Texto', Icon: Type, color: '#3b82f6', onClick: () => handleAddElement('text') },
-                            { type: 'button' as const, label: 'Botão', Icon: Square, color: '#10b981', onClick: () => handleAddElement('button') },
-                            { type: 'hotspot' as const, label: 'Hotspot', Icon: EyeOff, color: '#f59e0b', onClick: () => handleAddElement('hotspot') },
-                            { type: 'image' as const, label: 'Imagem', Icon: ImagePlus, color: '#a855f7', onClick: () => handleAddElement('image') },
-                            { type: 'coupon' as const, label: 'Cupom', Icon: Ticket, color: '#f97316', onClick: () => setIsCouponModalOpen(true) }
-                        ]).map(tool => (
-                            <button
-                                key={tool.type}
-                                type="button"
-                                onClick={tool.onClick}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    height: '34px',
-                                    padding: '0 14px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    backgroundColor: 'transparent',
-                                    color: '#ffffff',
-                                    fontSize: '13px',
-                                    fontWeight: 600,
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                <tool.Icon size={15} color={tool.color} />
-                                <span>{tool.label}</span>
-                            </button>
-                        ))}
+                        <FigmaTabHeader activeTab={activeTab} onChangeTab={setActiveTab} />
+                        <FigmaFloatingToolbar
+                            activeTool={activeTool}
+                            onSelectTool={handleSelectTool}
+                            onUndo={handleUndo}
+                            onRedo={handleRedo}
+                            canUndo={past.length > 0}
+                            canRedo={future.length > 0}
+                        />
                     </div>
 
-                    {/* Right: Salvar Banner button */}
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={saving}
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            height: '38px',
-                            padding: '0 20px',
-                            borderRadius: '8px',
-                            border: 'none',
-                            backgroundColor: '#f97316',
-                            color: '#ffffff',
-                            fontSize: '13.5px',
-                            fontWeight: 700,
-                            cursor: saving ? 'not-allowed' : 'pointer',
-                            opacity: saving ? 0.6 : 1,
-                            boxShadow: '0 2px 10px rgba(249, 115, 22, 0.35)',
-                            transition: 'all 0.2s ease'
-                        }}
-                    >
-                        <Save size={16} />
-                        <span>{saving ? 'Salvando...' : 'Salvar Banner'}</span>
-                    </button>
-                </div>,
+                    {/* Active Tab Panel Content */}
+                    {activeTab === 'fundo' && (
+                        <div style={{ padding: '0 8px' }}>
+                            <FigmaBackgroundTab
+                                config={bgConfig}
+                                onChangeConfig={setBgConfig}
+                            />
+                        </div>
+                    )}
+                </div>
+
+                {/* Right Sidebar Panel */}
+                <FigmaSidebarPanel
+                    slide={slide}
+                    selectedElementId={selectedElementId}
+                    onUpdateElement={handleUpdateElement}
+                />
+            </div>
+
+            {/* Portal Footer */}
+            {mounted && typeof document !== 'undefined' && document.getElementById('app-footer-container') ? createPortal(
+                <FigmaEditorFooter
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    canUndo={past.length > 0}
+                    canRedo={future.length > 0}
+                    onSave={handleSave}
+                    saving={saving}
+                />,
                 document.getElementById('app-footer-container')!
             ) : null}
         </AppLayout>

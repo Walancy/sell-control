@@ -1,0 +1,480 @@
+"use client";
+
+import React from 'react';
+import {
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignStartVertical,
+    AlignCenterVertical,
+    AlignEndVertical,
+    RotateCw,
+    FlipHorizontal,
+    FlipVertical,
+    Lock,
+    Eye,
+    Droplet,
+    Grid,
+    Plus,
+    Square,
+    Sparkles,
+    Moon,
+    MoreHorizontal,
+    Maximize2
+} from 'lucide-react';
+import { HeroSlideData, BannerElement } from '@/lib/types/bannerEditor';
+import { SidebarPillInput } from './FigmaSidebarInputs';
+
+interface FigmaSidebarPanelProps {
+    slide: HeroSlideData;
+    selectedElementId?: string | null;
+    onUpdateElement?: (id: string, updated: Partial<BannerElement>) => void;
+}
+
+export function FigmaSidebarPanel({
+    slide,
+    selectedElementId,
+    onUpdateElement
+}: FigmaSidebarPanelProps) {
+    const selectedElement = (slide.elements || []).find(el => el.id === selectedElementId);
+
+    const handleFieldChange = (field: keyof BannerElement, value: any) => {
+        if (!selectedElement || !onUpdateElement) return;
+        onUpdateElement(selectedElement.id, { [field]: value });
+    };
+
+    const handleNumberFieldChange = (field: keyof BannerElement, valStr: string) => {
+        if (!selectedElement || !onUpdateElement) return;
+        const num = parseFloat(valStr);
+        onUpdateElement(selectedElement.id, { [field]: isNaN(num) ? 0 : num });
+    };
+
+    const handleRotate = () => {
+        if (!selectedElement || !onUpdateElement) return;
+        const current = selectedElement.rotation ?? 0;
+        onUpdateElement(selectedElement.id, { rotation: (current + 90) % 360 });
+    };
+
+    const getElementTypeName = (type?: string) => {
+        switch (type) {
+            case 'rectangle': return 'Retângulo';
+            case 'ellipse': return 'Elipse';
+            case 'line': return 'Linha';
+            case 'arrow': return 'Seta';
+            case 'polygon': return 'Polígono';
+            case 'star': return 'Estrela';
+            case 'pen': return 'Caneta / Desenho';
+            case 'text': return 'Texto';
+            case 'coupon': return 'Cupom';
+            case 'button': return 'Botão';
+            case 'image': return 'Imagem';
+            default: return 'Elemento';
+        }
+    };
+
+    const posX = selectedElement ? String(selectedElement.x ?? 0) : '0';
+    const posY = selectedElement ? String(selectedElement.y ?? 0) : '0';
+    const angle = selectedElement ? String(selectedElement.rotation ?? 0) : '0';
+    const width = selectedElement ? String(selectedElement.width ?? 20) : '20';
+    const height = selectedElement ? String(selectedElement.height ?? 20) : '20';
+    const opacity = selectedElement ? String(selectedElement.opacity ?? 100) : '100';
+    const radius = selectedElement ? String(selectedElement.borderRadius ?? 0) : '0';
+    const fillColor = selectedElement?.bgColor || '#ff6b00';
+    const borderColor = selectedElement?.borderColor || '#ffffff';
+    const borderWidth = selectedElement?.borderWidth ?? 2;
+
+    return (
+        <aside style={{
+            width: '270px',
+            backgroundColor: '#111114ff',
+            borderLeft: 'none',
+            padding: '14px 20px',
+            color: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            fontSize: '11px',
+            userSelect: 'none',
+            height: '100%',
+            boxSizing: 'border-box',
+            overflowY: 'auto'
+        }}>
+            {/* TOP COMPONENT HEADER */}
+            <div style={sectionBoxStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontWeight: 600, color: '#ffffff', fontSize: '13px' }}>
+                        {selectedElement ? getElementTypeName(selectedElement.type) : 'Nenhum Selecionado'}
+                    </span>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <Grid size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                        <Sparkles size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                        <Moon size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                        <MoreHorizontal size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                    </div>
+                </div>
+            </div>
+
+            {/* POSITION SECTION */}
+            <div style={sectionBoxStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={sectionTitleStyle}>Position</span>
+                    <Maximize2 size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={btnGroupStyle}>
+                        <button type="button" onClick={() => handleFieldChange('x', 5)} style={toolBtnStyle} title="Align Left"><AlignLeft size={13} /></button>
+                        <button type="button" onClick={() => handleFieldChange('x', 40)} style={toolBtnStyle} title="Align Center"><AlignCenter size={13} /></button>
+                        <button type="button" onClick={() => handleFieldChange('x', 75)} style={toolBtnStyle} title="Align Right"><AlignRight size={13} /></button>
+                    </div>
+                    <div style={btnGroupStyle}>
+                        <button type="button" onClick={() => handleFieldChange('y', 5)} style={toolBtnStyle} title="Align Top"><AlignStartVertical size={13} /></button>
+                        <button type="button" onClick={() => handleFieldChange('y', 40)} style={toolBtnStyle} title="Align Middle"><AlignCenterVertical size={13} /></button>
+                        <button type="button" onClick={() => handleFieldChange('y', 75)} style={toolBtnStyle} title="Align Bottom"><AlignEndVertical size={13} /></button>
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <SidebarPillInput label="X" value={posX} onChange={(v) => handleNumberFieldChange('x', v)} />
+                    <SidebarPillInput label="Y" value={posY} onChange={(v) => handleNumberFieldChange('y', v)} />
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <SidebarPillInput label="∠" value={angle} unit="°" onChange={(v) => handleNumberFieldChange('rotation', v)} />
+                    <div style={btnGroupStyle}>
+                        <button type="button" onClick={handleRotate} style={toolBtnStyle} title="Rotate 90°"><RotateCw size={13} /></button>
+                        <button type="button" style={toolBtnStyle} title="Flip Horizontal"><FlipHorizontal size={13} /></button>
+                        <button type="button" style={toolBtnStyle} title="Flip Vertical"><FlipVertical size={13} /></button>
+                    </div>
+                </div>
+            </div>
+
+            {/* LAYOUT SECTION (W & H) */}
+            <div style={sectionBoxStyle}>
+                <span style={sectionTitleStyle}>Layout</span>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <SidebarPillInput label="W" value={width} onChange={(v) => handleNumberFieldChange('width', v)} />
+                    <SidebarPillInput label="H" value={height} onChange={(v) => handleNumberFieldChange('height', v)} />
+                    <button type="button" style={activeSquareBtnStyle} title="Lock Aspect Ratio">
+                        <Lock size={13} color="#ffffff" />
+                    </button>
+                </div>
+            </div>
+
+            {/* APPEARANCE SECTION (Opacity & Radius) */}
+            <div style={sectionBoxStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={sectionTitleStyle}>Appearance</span>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                        <Eye size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                        <Droplet size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                    </div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <SidebarPillInput label="" value={opacity} unit="%" onChange={(v) => handleNumberFieldChange('opacity', v)} flex={1.2} />
+                    <SidebarPillInput label="" value={radius} onChange={(v) => handleNumberFieldChange('borderRadius', v)} flex={1} />
+                    <button type="button" style={squareBtnStyle} title="Corner Options">
+                        <Square size={13} color="#a1a1aa" />
+                    </button>
+                </div>
+            </div>
+
+            {/* FILL SECTION */}
+            <div style={sectionBoxStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={sectionTitleStyle}>Fill</span>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <Grid size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                        <Plus size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                    </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                        type="color"
+                        value={fillColor}
+                        onChange={(e) => handleFieldChange('bgColor', e.target.value)}
+                        style={{
+                            width: '28px',
+                            height: '28px',
+                            padding: 0,
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            backgroundColor: 'transparent'
+                        }}
+                    />
+                    <SidebarPillInput label="#" value={fillColor.replace('#', '')} onChange={(v) => handleFieldChange('bgColor', `#${v}`)} />
+                </div>
+            </div>
+
+            {/* TYPOGRAPHY SECTION (Enabled for Text & Editable Elements) */}
+            {selectedElement && (selectedElement.type === 'text' || selectedElement.text !== undefined) && (
+                <div style={sectionBoxStyle}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={sectionTitleStyle}>Typography</span>
+                    </div>
+
+                    {/* Text Input Content */}
+                    <textarea
+                        value={selectedElement.text || ''}
+                        onChange={(e) => handleFieldChange('text', e.target.value)}
+                        placeholder="Digite o texto..."
+                        rows={2}
+                        style={{
+                            width: '100%',
+                            backgroundColor: '#27272a',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '6px',
+                            padding: '6px 8px',
+                            color: '#ffffff',
+                            fontSize: '11px',
+                            outline: 'none',
+                            resize: 'vertical',
+                            boxSizing: 'border-box',
+                            fontFamily: selectedElement.fontFamily || 'inherit'
+                        }}
+                    />
+
+                    {/* Font Family Selector */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ color: '#a1a1aa', fontSize: '10px' }}>Fonte</span>
+                        <select
+                            value={selectedElement.fontFamily || 'Inter'}
+                            onChange={(e) => handleFieldChange('fontFamily', e.target.value)}
+                            style={{
+                                width: '100%',
+                                height: '30px',
+                                backgroundColor: '#27272a',
+                                border: 'none',
+                                borderRadius: '6px',
+                                padding: '0 8px',
+                                color: '#ffffff',
+                                fontSize: '11px',
+                                outline: 'none',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            {['Inter', 'Roboto', 'Poppins', 'Montserrat', 'Playfair Display', 'Oswald', 'Outfit', 'Dancing Script', 'Pacifico', 'Fira Code', 'Raleway', 'Cinzel'].map(font => (
+                                <option key={font} value={font} style={{ backgroundColor: '#1e1e20', color: '#ffffff' }}>
+                                    {font}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Size & Weight */}
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                        <SidebarPillInput
+                            label="Size"
+                            value={selectedElement.fontSize ?? 24}
+                            unit="px"
+                            onChange={(v) => handleNumberFieldChange('fontSize', v)}
+                        />
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                            <select
+                                value={selectedElement.fontWeight || 600}
+                                onChange={(e) => handleNumberFieldChange('fontWeight', e.target.value)}
+                                style={{
+                                    height: '30px',
+                                    backgroundColor: '#27272a',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    padding: '0 6px',
+                                    color: '#ffffff',
+                                    fontSize: '11px',
+                                    outline: 'none',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <option value={300} style={{ backgroundColor: '#1e1e20' }}>300 - Light</option>
+                                <option value={400} style={{ backgroundColor: '#1e1e20' }}>400 - Normal</option>
+                                <option value={500} style={{ backgroundColor: '#1e1e20' }}>500 - Medium</option>
+                                <option value={600} style={{ backgroundColor: '#1e1e20' }}>600 - SemiBold</option>
+                                <option value={700} style={{ backgroundColor: '#1e1e20' }}>700 - Bold</option>
+                                <option value={800} style={{ backgroundColor: '#1e1e20' }}>800 - ExtraBold</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Alignment & Format Toggles */}
+                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                        <div style={btnGroupStyle}>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('textAlign', 'left')}
+                                style={{ ...toolBtnStyle, color: selectedElement.textAlign === 'left' ? '#ffffff' : '#a1a1aa' }}
+                                title="Alinhar à Esquerda"
+                            >
+                                <AlignLeft size={13} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('textAlign', 'center')}
+                                style={{ ...toolBtnStyle, color: (selectedElement.textAlign === 'center' || !selectedElement.textAlign) ? '#ffffff' : '#a1a1aa' }}
+                                title="Centralizar"
+                            >
+                                <AlignCenter size={13} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('textAlign', 'right')}
+                                style={{ ...toolBtnStyle, color: selectedElement.textAlign === 'right' ? '#ffffff' : '#a1a1aa' }}
+                                title="Alinhar à Direita"
+                            >
+                                <AlignRight size={13} />
+                            </button>
+                        </div>
+
+                        {/* Format Toggles (Italic, Underline, Uppercase) */}
+                        <div style={{ display: 'flex', gap: '2px' }}>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('fontStyle', selectedElement.fontStyle === 'italic' ? 'normal' : 'italic')}
+                                style={{ ...squareBtnStyle, width: '26px', height: '26px', backgroundColor: selectedElement.fontStyle === 'italic' ? '#007af5' : '#27272a' }}
+                                title="Itálico"
+                            >
+                                <span style={{ fontStyle: 'italic', fontWeight: 'bold', fontSize: '11px', color: '#ffffff' }}>I</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('textDecoration', selectedElement.textDecoration === 'underline' ? 'none' : 'underline')}
+                                style={{ ...squareBtnStyle, width: '26px', height: '26px', backgroundColor: selectedElement.textDecoration === 'underline' ? '#007af5' : '#27272a' }}
+                                title="Sublinhado"
+                            >
+                                <span style={{ textDecoration: 'underline', fontWeight: 'bold', fontSize: '11px', color: '#ffffff' }}>U</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleFieldChange('textTransform', selectedElement.textTransform === 'uppercase' ? 'none' : 'uppercase')}
+                                style={{ ...squareBtnStyle, width: '26px', height: '26px', backgroundColor: selectedElement.textTransform === 'uppercase' ? '#007af5' : '#27272a' }}
+                                title="Maiúsculas (TT)"
+                            >
+                                <span style={{ fontSize: '10px', fontWeight: 'bold', color: '#ffffff' }}>TT</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Spacing & Line Height */}
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                        <SidebarPillInput
+                            label="Espaço"
+                            value={selectedElement.letterSpacing ?? 0}
+                            unit="px"
+                            onChange={(v) => handleNumberFieldChange('letterSpacing', v)}
+                        />
+                        <SidebarPillInput
+                            label="Altura"
+                            value={selectedElement.lineHeight ?? 1.2}
+                            onChange={(v) => handleNumberFieldChange('lineHeight', v)}
+                        />
+                    </div>
+
+                    {/* Text Color */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ color: '#a1a1aa', fontSize: '10px' }}>Cor do Texto</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <input
+                                type="color"
+                                value={selectedElement.textColor || '#ffffff'}
+                                onChange={(e) => handleFieldChange('textColor', e.target.value)}
+                                style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    padding: 0,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: 'transparent'
+                                }}
+                            />
+                            <SidebarPillInput label="#" value={(selectedElement.textColor || '#ffffff').replace('#', '')} onChange={(v) => handleFieldChange('textColor', `#${v}`)} />
+                        </div>
+                    </div>
+
+                    {/* Text Outline / Stroke */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ color: '#a1a1aa', fontSize: '10px' }}>Contorno do Texto</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <input
+                                type="color"
+                                value={selectedElement.textStrokeColor || '#000000'}
+                                onChange={(e) => handleFieldChange('textStrokeColor', e.target.value)}
+                                style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    padding: 0,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: 'transparent'
+                                }}
+                            />
+                            <SidebarPillInput label="Espessura" value={selectedElement.textStrokeWidth ?? 0} onChange={(v) => handleNumberFieldChange('textStrokeWidth', v)} />
+                        </div>
+                    </div>
+
+                    {/* Text Background Badge */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ color: '#a1a1aa', fontSize: '10px' }}>Fundo do Texto (Badge)</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <input
+                                type="color"
+                                value={selectedElement.textBgColor || '#000000'}
+                                onChange={(e) => handleFieldChange('textBgColor', e.target.value)}
+                                style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    padding: 0,
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    backgroundColor: 'transparent'
+                                }}
+                            />
+                            <SidebarPillInput label="Padding" value={selectedElement.textBgPadding ?? 0} onChange={(v) => handleNumberFieldChange('textBgPadding', v)} />
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* STROKE SECTION */}
+            <div style={sectionBoxStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={sectionTitleStyle}>Stroke</span>
+                    <Plus size={14} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                        type="color"
+                        value={borderColor}
+                        onChange={(e) => handleFieldChange('borderColor', e.target.value)}
+                        style={{
+                            width: '28px',
+                            height: '28px',
+                            padding: 0,
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            backgroundColor: 'transparent'
+                        }}
+                    />
+                    <SidebarPillInput label="Espessura" value={borderWidth} onChange={(v) => handleNumberFieldChange('borderWidth', v)} />
+                </div>
+            </div>
+        </aside>
+    );
+}
+
+const sectionBoxStyle: React.CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+    paddingBottom: '10px'
+};
+
+const sectionTitleStyle: React.CSSProperties = { fontWeight: 400, color: '#ffffff', fontSize: '12px' };
+const btnGroupStyle: React.CSSProperties = { display: 'flex', height: '30px', backgroundColor: '#27272a', borderRadius: '6px', padding: '2px', flex: 1, boxSizing: 'border-box' };
+const toolBtnStyle: React.CSSProperties = { flex: 1, height: '26px', border: 'none', background: 'transparent', color: '#a1a1aa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+const squareBtnStyle: React.CSSProperties = { width: '30px', height: '30px', borderRadius: '6px', border: 'none', backgroundColor: '#27272a', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 };
+const activeSquareBtnStyle: React.CSSProperties = { width: '30px', height: '30px', borderRadius: '6px', border: 'none', backgroundColor: '#007af5', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 };
+
