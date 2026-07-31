@@ -1,0 +1,202 @@
+"use client";
+
+import React from 'react';
+import { Plus, Trash2, CheckCircle, Circle } from 'lucide-react';
+import { BenefitsBarConfig, BenefitItem } from '@/lib/types/bannerEditor';
+import { CustomDropdown } from '@/components/ui/CustomDropdown';
+import { SidebarPillInput } from './FigmaSidebarInputs';
+import { BENEFIT_ICONS, BenefitIcon } from './BenefitIcon';
+
+export const DEFAULT_BENEFITS_BAR_CONFIG: BenefitsBarConfig = {
+    enabled: true,
+    bgColor: '#111114',
+    bgOpacity: 90,
+    fontFamily: 'Inter',
+    textColor: '#ffffff',
+    iconColor: '#ff6b00',
+    items: [
+        { id: 'b1', text: 'Frete Grátis acima de R$ 199', icon: 'Truck', enabled: true },
+        { id: 'b2', text: 'Até 6x sem juros no cartão', icon: 'CreditCard', enabled: true },
+        { id: 'b3', text: 'Entrega Rápida em todo Brasil', icon: 'Zap', enabled: true },
+        { id: 'b4', text: 'Compra 100% Segura', icon: 'ShieldCheck', enabled: true }
+    ]
+};
+
+const fontFamiliesOptions = [
+    { label: 'Inter', value: 'Inter' },
+    { label: 'Roboto', value: 'Roboto' },
+    { label: 'Outfit', value: 'Outfit' },
+    { label: 'Montserrat', value: 'Montserrat' },
+    { label: 'Playfair Display', value: 'Playfair Display' },
+    { label: 'Poppins', value: 'Poppins' },
+    { label: 'Space Grotesk', value: 'Space Grotesk' },
+    { label: 'Bebas Neue', value: 'Bebas Neue' },
+    { label: 'Oswald', value: 'Oswald' },
+    { label: 'Raleway', value: 'Raleway' },
+    { label: 'Lato', value: 'Lato' },
+    { label: 'Open Sans', value: 'Open Sans' },
+    { label: 'Lora', value: 'Lora' },
+    { label: 'Cinzel', value: 'Cinzel' },
+    { label: 'Pacifico', value: 'Pacifico' }
+];
+
+const iconOptions = BENEFIT_ICONS.map(i => ({ label: i.label, value: i.value }));
+
+interface FigmaBenefitsTabProps {
+    config?: BenefitsBarConfig;
+    onChangeConfig: (config: BenefitsBarConfig) => void;
+}
+
+export function FigmaBenefitsTab({ config, onChangeConfig }: FigmaBenefitsTabProps) {
+    const currentConfig: BenefitsBarConfig = config || DEFAULT_BENEFITS_BAR_CONFIG;
+
+    const updateConfig = (updated: Partial<BenefitsBarConfig>) => {
+        onChangeConfig({ ...currentConfig, ...updated });
+    };
+
+    const handleAddItem = () => {
+        const newItem: BenefitItem = {
+            id: `b_${Date.now()}`,
+            text: 'Novo Benefício',
+            icon: 'Truck',
+            enabled: true
+        };
+        updateConfig({ items: [...currentConfig.items, newItem] });
+    };
+
+    const handleUpdateItem = (id: string, updated: Partial<BenefitItem>) => {
+        const updatedItems = currentConfig.items.map(item =>
+            item.id === id ? { ...item, ...updated } : item
+        );
+        updateConfig({ items: updatedItems });
+    };
+
+    const handleDeleteItem = (id: string) => {
+        const updatedItems = currentConfig.items.filter(item => item.id !== id);
+        updateConfig({ items: updatedItems });
+    };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#ffffff', fontSize: '13px' }}>
+            {/* Control Switcher & Customizations Bar */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '12px 16px', backgroundColor: 'rgba(255, 255, 255, 0.03)', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                {/* Active Toggle Switch */}
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 600 }}>
+                    <input
+                        type="checkbox"
+                        checked={currentConfig.enabled}
+                        onChange={(e) => updateConfig({ enabled: e.target.checked })}
+                        style={{ width: '16px', height: '16px', accentColor: '#007af5', cursor: 'pointer' }}
+                    />
+                    Exibir Barra de Benefícios Inferior
+                </label>
+
+                {/* Customizations Controls */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
+                    {/* Font Dropdown */}
+                    <div style={{ width: '140px' }}>
+                        <CustomDropdown
+                            options={fontFamiliesOptions}
+                            value={currentConfig.fontFamily || 'Inter'}
+                            onChange={(val) => updateConfig({ fontFamily: val })}
+                        />
+                    </div>
+
+                    {/* Opacity Pill */}
+                    <div style={{ width: '85px' }}>
+                        <SidebarPillInput
+                            label="Opacidade"
+                            value={String(currentConfig.bgOpacity ?? 90)}
+                            unit="%"
+                            onChange={(v) => updateConfig({ bgOpacity: Math.min(100, Math.max(0, parseInt(v) || 0)) })}
+                        />
+                    </div>
+
+                    {/* Color Pickers (32x30px swatches) */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', color: '#a1a1aa' }}>Fundo</span>
+                        <input
+                            type="color"
+                            value={currentConfig.bgColor || '#111114'}
+                            onChange={(e) => updateConfig({ bgColor: e.target.value })}
+                            style={{ width: '32px', height: '30px', border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', color: '#a1a1aa' }}>Texto</span>
+                        <input
+                            type="color"
+                            value={currentConfig.textColor || '#ffffff'}
+                            onChange={(e) => updateConfig({ textColor: e.target.value })}
+                            style={{ width: '32px', height: '30px', border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', color: '#a1a1aa' }}>Ícone</span>
+                        <input
+                            type="color"
+                            value={currentConfig.iconColor || '#ff6b00'}
+                            onChange={(e) => updateConfig({ iconColor: e.target.value })}
+                            style={{ width: '32px', height: '30px', border: 'none', borderRadius: '6px', cursor: 'pointer', backgroundColor: 'transparent' }}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Benefits Table */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 16px', backgroundColor: 'rgba(255, 255, 255, 0.02)', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ fontWeight: 600, fontSize: '13px' }}>Itens de Benefícios</span>
+                    <button
+                        type="button"
+                        onClick={handleAddItem}
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', backgroundColor: '#007af5', color: '#ffffff', border: 'none', fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
+                    >
+                        <Plus size={14} /> Adicionar Benefício
+                    </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {currentConfig.items.map((item) => (
+                        <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', backgroundColor: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                            <button
+                                type="button"
+                                onClick={() => handleUpdateItem(item.id, { enabled: !item.enabled })}
+                                style={{ background: 'none', border: 'none', color: item.enabled ? '#10b981' : '#6b7280', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                            >
+                                {item.enabled ? <CheckCircle size={16} /> : <Circle size={16} />}
+                            </button>
+
+                            <div style={{ width: '160px' }}>
+                                <CustomDropdown
+                                    options={iconOptions}
+                                    value={item.icon || 'Truck'}
+                                    onChange={(val) => handleUpdateItem(item.id, { icon: val })}
+                                />
+                            </div>
+
+                            <input
+                                type="text"
+                                value={item.text}
+                                onChange={(e) => handleUpdateItem(item.id, { text: e.target.value })}
+                                placeholder="Texto do benefício..."
+                                style={{ flex: 1, padding: '6px 10px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', color: '#ffffff', fontSize: '13px', outline: 'none' }}
+                            />
+
+                            <button
+                                type="button"
+                                onClick={() => handleDeleteItem(item.id)}
+                                style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', borderRadius: '4px', display: 'flex', alignItems: 'center' }}
+                                title="Excluir Benefício"
+                            >
+                                <Trash2 size={15} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}

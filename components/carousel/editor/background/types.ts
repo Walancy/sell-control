@@ -1,3 +1,5 @@
+import { BenefitsBarConfig } from '@/lib/types/bannerEditor';
+
 export type BackgroundType = 'solid' | 'gradient' | 'image' | 'video' | 'pattern';
 export type GradientType = 'linear' | 'radial' | 'conic';
 export type PatternType = 'grid' | 'dots' | 'lines' | 'noise' | 'geometric' | 'hexagon' | 'waves' | 'checker';
@@ -45,4 +47,5 @@ export interface BackgroundConfig {
     patternOpacity: number;
     effects: EffectsConfig;
     activeBreakpoint: DeviceBreakpoint;
+    benefitsBar?: BenefitsBarConfig;
 }

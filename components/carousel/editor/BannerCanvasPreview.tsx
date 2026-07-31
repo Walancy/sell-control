@@ -699,11 +699,29 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
                     }
 
                     if (el.type === 'coupon') {
-                        const borderStyle = el.borderStyle ?? 'dashed';
-                        const cardBorder = borderStyle === 'none'
-                            ? 'none'
-                            : `${el.borderWidth ?? 1.5}px ${borderStyle} ${hexToRgba(el.borderColor || '#000000', el.borderOpacity ?? 18)}`;
-                        const cardShadow = (el.shadowEnabled ?? true) ? '0 8px 24px rgba(0, 0, 0, 0.15)' : 'none';
+                        const borderStyle = el.borderStyle ?? 'solid';
+                        let cardBorder = 'none';
+                        let cardGlow = (el.shadowEnabled ?? true) ? '0 8px 24px rgba(0, 0, 0, 0.15)' : 'none';
+
+                        if (borderStyle === 'solid') {
+                            cardBorder = `${el.borderWidth ?? 1.5}px solid ${hexToRgba(el.borderColor || '#ff6b00', el.borderOpacity ?? 100)}`;
+                        } else if (borderStyle === 'dashed') {
+                            cardBorder = `${el.borderWidth ?? 1.5}px dashed ${hexToRgba(el.borderColor || '#ff6b00', el.borderOpacity ?? 100)}`;
+                        } else if (borderStyle === 'glow') {
+                            cardBorder = `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ff6b00'}`;
+                            cardGlow = `0 0 20px ${hexToRgba(el.borderColor || '#ff6b00', 85)}, 0 8px 24px rgba(0, 0, 0, 0.2)`;
+                        } else if (borderStyle === 'gradient') {
+                            cardBorder = `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ff6b00'}`;
+                        }
+
+                        const backdropBlur = (el.backdropBlur ?? 8) > 0 ? `blur(${el.backdropBlur ?? 8}px)` : 'none';
+                        const paddingVal = el.padding ? `${el.padding}px` : '12px 16px';
+                        const fontFamilyVal = el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit';
+                        const fontWeightVal = el.fontWeight ?? 700;
+                        const textTransformVal = el.textTransform || 'none';
+                        const bgOpacityVal = el.bgOpacity !== undefined && el.bgOpacity !== null ? el.bgOpacity : 95;
+                        const bgColorHex = el.bgColor || '#ffffff';
+                        const textColorHex = el.textColor || '#111827';
 
                         return (
                             <div
@@ -713,50 +731,72 @@ export const BannerCanvasPreview: React.FC<BannerCanvasPreviewProps> = ({
                                     position: 'absolute',
                                     left: `${el.x}%`,
                                     top: `${el.y}%`,
+                                    width: el.width ? `${el.width}%` : 'auto',
+                                    height: el.height ? `${el.height}%` : 'auto',
+                                    minWidth: '160px',
+                                    minHeight: '80px',
                                     zIndex,
                                     cursor: 'move',
                                     userSelect: 'none',
                                     boxSizing: 'border-box',
-                                    transform: `rotate(${el.rotation ?? 0}deg) scale(${isSelected ? 1.04 : 1})`,
+                                    transform: `rotate(${el.rotation ?? 0}deg) scaleX(${el.flipH ? -1 : 1}) scaleY(${el.flipV ? -1 : 1}) scale(${isSelected ? 1.04 : 1})`,
                                     transition: 'transform 0.15s ease'
                                 }}
                             >
                                 <div style={{
-                                    backgroundColor: hexToRgba(el.bgColor || '#ffffff', el.bgOpacity ?? 100),
-                                    color: el.textColor || (slide.theme === 'mothers-day' ? '#be185d' : '#111827'),
-                                    padding: '14px 18px',
+                                    backgroundColor: hexToRgba(bgColorHex, bgOpacityVal),
+                                    backdropFilter: backdropBlur,
+                                    WebkitBackdropFilter: backdropBlur,
+                                    color: textColorHex,
+                                    padding: paddingVal,
                                     borderRadius: `${el.borderRadius ?? 16}px`,
                                     border: isSelected ? '2.5px solid #3b82f6' : cardBorder,
-                                    boxShadow: isSelected ? '0 0 0 3px rgba(59, 130, 246, 0.35), 0 10px 28px rgba(0, 0, 0, 0.2)' : cardShadow,
+                                    boxShadow: isSelected ? '0 0 0 3px rgba(59, 130, 246, 0.35), 0 10px 28px rgba(0, 0, 0, 0.2)' : cardGlow,
                                     display: 'flex',
                                     flexDirection: 'column',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     textAlign: 'center',
-                                    minWidth: '135px',
-                                    position: 'relative'
+                                    position: 'relative',
+                                    fontFamily: fontFamilyVal,
+                                    textTransform: textTransformVal as any,
+                                    width: '100%',
+                                    height: '100%',
+                                    boxSizing: 'border-box'
                                 }}>
                                     {isSelected && <ResizeHandles onCornerMouseDown={onCornerMouseDown} />}
 
-                                    <div style={{ fontSize: `${el.couponValSize ?? 24}px`, fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1 }}>
+                                    {/* Optional Grain overlay texture */}
+                                    {(el.grainIntensity ?? 0) > 0 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            borderRadius: 'inherit',
+                                            opacity: (el.grainIntensity ?? 0) / 100,
+                                            pointerEvents: 'none',
+                                            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.25'/%3E%3C/svg%3E")`
+                                        }} />
+                                    )}
+
+                                    <div style={{ fontSize: `${el.couponValSize ?? 22}px`, fontWeight: fontWeightVal, letterSpacing: '-0.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>
                                         {el.val || '20% OFF'}
                                     </div>
-                                    <div style={{ fontSize: `${el.couponMinSize ?? 11}px`, fontWeight: 600, opacity: 0.8, marginTop: '4px', color: '#475569' }}>
+                                    <div style={{ fontSize: `${el.couponMinSize ?? 11}px`, fontWeight: 500, opacity: 0.85, marginTop: '3px', whiteSpace: 'nowrap' }}>
                                         {el.min || 'Kits Presente'}
                                     </div>
                                     <div style={{
                                         fontSize: `${el.couponCodeSize ?? 10}px`,
                                         fontWeight: 700,
                                         fontFamily: 'monospace',
-                                        padding: '4px 10px',
-                                        backgroundColor: '#f1f5f9',
-                                        borderRadius: '4px',
-                                        marginTop: '10px',
+                                        padding: '3px 8px',
+                                        backgroundColor: 'rgba(0, 0, 0, 0.08)',
+                                        borderRadius: '6px',
+                                        marginTop: '8px',
                                         letterSpacing: '0.08em',
-                                        color: '#0f172a',
-                                        border: '1px solid rgba(0,0,0,0.08)'
+                                        whiteSpace: 'nowrap',
+                                        border: '1px solid rgba(0, 0, 0, 0.1)'
                                     }}>
-                                        USE: {el.code || 'CUPOM'}
+                                        CUPOM: {el.code || 'CUPOM'}
                                     </div>
                                 </div>
                             </div>

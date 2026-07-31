@@ -5,7 +5,10 @@ import {
     MousePointer2,
     Type,
     Undo2,
-    Redo2
+    Redo2,
+    Monitor,
+    Tablet,
+    Smartphone
 } from 'lucide-react';
 
 interface FigmaFloatingToolbarProps {
@@ -15,6 +18,8 @@ interface FigmaFloatingToolbarProps {
     onRedo?: () => void;
     canUndo?: boolean;
     canRedo?: boolean;
+    activeBreakpoint?: 'desktop' | 'tablet' | 'mobile';
+    onChangeBreakpoint?: (breakpoint: 'desktop' | 'tablet' | 'mobile') => void;
 }
 
 export function FigmaFloatingToolbar({
@@ -23,7 +28,9 @@ export function FigmaFloatingToolbar({
     onUndo,
     onRedo,
     canUndo = false,
-    canRedo = false
+    canRedo = false,
+    activeBreakpoint = 'desktop',
+    onChangeBreakpoint
 }: FigmaFloatingToolbarProps) {
     const [currentTool, setCurrentTool] = useState(activeTool);
 
@@ -43,6 +50,73 @@ export function FigmaFloatingToolbar({
             border: 'none',
             userSelect: 'none'
         }}>
+            {/* Viewport Breakpoint Switchers (Desktop / Tablet / Mobile) */}
+            <button
+                type="button"
+                title="Visualização Desktop (100%)"
+                onClick={() => onChangeBreakpoint?.('desktop')}
+                style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: activeBreakpoint === 'desktop' ? '#007af5' : 'transparent',
+                    color: activeBreakpoint === 'desktop' ? '#ffffff' : '#a1a1aa',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.15s ease'
+                }}
+            >
+                <Monitor size={15} />
+            </button>
+
+            <button
+                type="button"
+                title="Visualização Tablet (768px)"
+                onClick={() => onChangeBreakpoint?.('tablet')}
+                style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: activeBreakpoint === 'tablet' ? '#007af5' : 'transparent',
+                    color: activeBreakpoint === 'tablet' ? '#ffffff' : '#a1a1aa',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.15s ease'
+                }}
+            >
+                <Tablet size={15} />
+            </button>
+
+            <button
+                type="button"
+                title="Visualização Celular (375px)"
+                onClick={() => onChangeBreakpoint?.('mobile')}
+                style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: activeBreakpoint === 'mobile' ? '#007af5' : 'transparent',
+                    color: activeBreakpoint === 'mobile' ? '#ffffff' : '#a1a1aa',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.15s ease'
+                }}
+            >
+                <Smartphone size={15} />
+            </button>
+
+            {/* Vertical Divider */}
+            <div style={{ width: '1px', height: '16px', backgroundColor: 'rgba(255, 255, 255, 0.12)', margin: '0 3px' }} />
+
             {/* Undo / Redo */}
             <button
                 type="button"

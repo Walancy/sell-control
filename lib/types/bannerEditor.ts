@@ -5,8 +5,8 @@ export interface BannerElement {
     type: ElementType;
     x: number; // percentage 0-100
     y: number; // percentage 0-100
-    width: number; // percentage 0-100 or px
-    height: number; // percentage 0-100 or px
+    width?: number; // percentage 0-100 or px
+    height?: number; // percentage 0-100 or px
     label?: string;
     url?: string;
     variant?: 'filled' | 'outline' | 'glass';
@@ -14,6 +14,8 @@ export interface BannerElement {
     textColor?: string;
     fontSize?: number;
     rotation?: number; // 0-360 deg
+    flipH?: boolean;
+    flipV?: boolean;
     code?: string;
     val?: string;
     min?: string;
@@ -42,8 +44,11 @@ export interface BannerElement {
     borderColor?: string; // hex, default #000000
     borderOpacity?: number; // 0-100%, default 18
     borderWidth?: number; // px, default 1.5
-    borderStyle?: 'dashed' | 'solid' | 'none';
+    borderStyle?: 'dashed' | 'solid' | 'none' | 'glow' | 'gradient';
     bgOpacity?: number; // 0-100%, default 100
+    backdropBlur?: number; // px, default 0 (glassmorphism)
+    grainIntensity?: number; // 0-100%, default 0
+    padding?: number; // px, default 14
     shadowEnabled?: boolean; // default true
     couponValSize?: number; // px, default 24 — font size of the discount value ("20% OFF")
     couponMinSize?: number; // px, default 11 — font size of the condition/subtitle
@@ -68,6 +73,24 @@ export interface BannerConfig {
     benefit1?: string;
     benefit2?: string;
     benefit3?: string;
+    benefitsBar?: BenefitsBarConfig;
+}
+
+export interface BenefitItem {
+    id: string;
+    text: string;
+    icon: string;
+    enabled: boolean;
+}
+
+export interface BenefitsBarConfig {
+    enabled: boolean;
+    bgColor: string;
+    bgOpacity: number;
+    fontFamily: string;
+    textColor: string;
+    iconColor: string;
+    items: BenefitItem[];
 }
 
 export interface HeroSlideData {

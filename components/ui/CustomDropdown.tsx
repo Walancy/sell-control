@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search } from 'lucide-react';
 
@@ -21,9 +21,10 @@ export interface CustomDropdownProps {
     disabled?: boolean;
     multiple?: boolean;
     error?: boolean;
+    usePortal?: boolean;
 }
 
-export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false }: CustomDropdownProps) {
+export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false, usePortal = false }: CustomDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -63,10 +64,11 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                // Check if click is inside the portal menu
-                const portalMenu = document.getElementById(`dropdown-portal-${label || 'menu'}`);
-                if (portalMenu && portalMenu.contains(event.target as Node)) {
-                    return;
+                if (usePortal) {
+                    const portalMenu = document.getElementById(`dropdown-portal-${label || 'menu'}`);
+                    if (portalMenu && portalMenu.contains(event.target as Node)) {
+                        return;
+                    }
                 }
                 setIsOpen(false);
                 setSearchTerm('');
@@ -74,7 +76,7 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
         };
 
         const handleScroll = () => {
-            if (isOpen) {
+            if (isOpen && usePortal) {
                 updatePosition();
             }
         };
@@ -88,28 +90,40 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
             window.removeEventListener('scroll', handleScroll, true);
             window.removeEventListener('resize', handleScroll);
         };
-    }, [isOpen, label]);
+    }, [isOpen, label, usePortal]);
 
     const updatePosition = () => {
         if (triggerRef.current) {
             const rect = triggerRef.current.getBoundingClientRect();
             setMenuPosition({
-                top: rect.bottom + window.scrollY + 8,
-                left: rect.left + window.scrollX,
+                top: rect.bottom + 4,
+                left: rect.left,
                 width: rect.width
             });
         }
     };
 
-    // Focar no input de busca quando abrir e atualizar posição
-    useEffect(() => {
-        if (isOpen) {
+    useLayoutEffect(() => {
+        if (isOpen && usePortal) {
             updatePosition();
             if (searchable && searchInputRef.current) {
                 setTimeout(() => searchInputRef.current?.focus(), 100);
             }
         }
-    }, [isOpen, searchable]);
+    }, [isOpen, searchable, usePortal]);
+
+    const toggleOpen = () => {
+        if (disabled) return;
+        if (!isOpen && usePortal && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            setMenuPosition({
+                top: rect.bottom + 4,
+                left: rect.left,
+                width: rect.width
+            });
+        }
+        setIsOpen(!isOpen);
+    };
 
     const handleOptionClick = (optValue: string) => {
         if (multiple && Array.isArray(value)) {
@@ -117,7 +131,6 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 ? value.filter(v => v !== optValue)
                 : [...value, optValue];
             onChange(newValue);
-            // Don't close on selection for multiple
         } else {
             onChange(optValue);
             setIsOpen(false);
@@ -128,18 +141,24 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
     const dropdownMenu = (
         <div
             id={`dropdown-portal-${label || 'menu'}`}
-            className="custom-dropdown-menu animate-slide-down"
+            className="animate-slide-down"
             style={{
-                position: 'absolute',
-                top: `${menuPosition.top}px`,
-                left: `${menuPosition.left}px`,
-                width: `${menuPosition.width}px`,
-                maxHeight: '300px',
+                position: usePortal ? 'fixed' : 'absolute',
+                top: usePortal ? `${menuPosition.top}px` : 'calc(100% + 4px)',
+                left: usePortal ? `${menuPosition.left}px` : 0,
+                right: usePortal ? undefined : 0,
+                width: usePortal ? `${menuPosition.width}px` : '100%',
+                maxHeight: '190px',
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden',
                 padding: '6px',
-                zIndex: 9999
+                backgroundColor: '#1c1c1f',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.75)',
+                color: '#ffffff',
+                zIndex: 999999
             }}
         >
             {searchable && (
@@ -183,7 +202,20 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                             <div
                                 key={option.value}
                                 className={`custom-dropdown-item ${selected ? 'selected' : ''}`}
-                                onClick={() => handleOptionClick(option.value)}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleOptionClick(option.value);
+                                }}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
+                                style={{
+                                    fontFamily: option.value ? `${option.value}, sans-serif` : 'inherit',
+                                    color: selected ? '#ffffff' : '#d4d4d8',
+                                    backgroundColor: selected ? '#007af5' : 'transparent'
+                                }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
                                     {multiple && (
@@ -215,7 +247,9 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                                             }}
                                         />
                                     )}
-                                    <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{option.label}</span>
+                                    <span style={{ fontFamily: option.value ? `${option.value}, sans-serif` : 'inherit', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                        {option.label}
+                                    </span>
                                 </div>
                                 {!multiple && selected && <Check size={14} className="check-icon" style={{ flexShrink: 0 }} />}
                             </div>
@@ -233,12 +267,12 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
     const selectedOption = !multiple ? options.find(opt => opt.value === value) : null;
 
     return (
-        <div className={`custom-dropdown-container ${className} ${disabled ? 'disabled' : ''}`} ref={dropdownRef} style={disabled ? { opacity: 0.6, pointerEvents: 'none' } : {}}>
+        <div className={`custom-dropdown-container ${className} ${disabled ? 'disabled' : ''}`} ref={dropdownRef} style={{ position: 'relative', width: '100%', opacity: disabled ? 0.6 : 1, pointerEvents: disabled ? 'none' : 'auto' }}>
             {label && <label className="label">{label}</label>}
             <div
                 ref={triggerRef}
                 className={`custom-dropdown-trigger ${isOpen ? 'open' : ''}`}
-                onClick={() => !disabled && setIsOpen(!isOpen)}
+                onClick={toggleOpen}
                 style={error ? { border: '1px solid #ef4444', boxShadow: '0 0 0 1px #ef4444' } : undefined}
             >
                 <span className="selected-value" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -259,7 +293,7 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 <ChevronDown size={16} className={`chevron ${isOpen ? 'rotate' : ''}`} />
             </div>
 
-            {isOpen && createPortal(dropdownMenu, document.body)}
+            {isOpen && (usePortal ? createPortal(dropdownMenu, document.body) : dropdownMenu)}
         </div>
     );
 }

@@ -5,10 +5,13 @@ import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { supabase } from '@/lib/supabase';
-import { BannerCanvasPreview } from '@/components/carousel/editor/BannerCanvasPreview';
+import { BannerCanvasPreview, hexToRgba } from '@/components/carousel/editor/BannerCanvasPreview';
 import { HeroSlideData, BannerElement } from '@/lib/types/bannerEditor';
 import { FigmaTabHeader, TabId } from '@/components/carousel/editor/FigmaTabHeader';
 import { FigmaBackgroundTab } from '@/components/carousel/editor/FigmaBackgroundTab';
+import { FigmaCouponsTable } from '@/components/carousel/editor/FigmaCouponsTable';
+import { FigmaBenefitsTable, DEFAULT_BENEFITS_BAR_CONFIG } from '@/components/carousel/editor/FigmaBenefitsTable';
+import { BenefitIcon } from '@/components/carousel/editor/BenefitIcon';
 import { FigmaFloatingToolbar } from '@/components/carousel/editor/FigmaFloatingToolbar';
 import { FigmaSidebarPanel } from '@/components/carousel/editor/FigmaSidebarPanel';
 import { FigmaEditorFooter } from '@/components/carousel/editor/FigmaEditorFooter';
@@ -100,6 +103,7 @@ function BannerEditorPageContent() {
 
     const [past, setPast] = useState<HeroSlideData[]>([]);
     const [future, setFuture] = useState<HeroSlideData[]>([]);
+    const justSelectedTimeRef = useRef<number>(0);
 
     useEffect(() => {
         setMounted(true);
@@ -269,6 +273,26 @@ function BannerEditorPageContent() {
 
         setSelectedElementId(newId);
         setActiveTool('select');
+    };
+
+    const handleAddCouponFromTable = (couponElementPartial: Partial<BannerElement>) => {
+        setPast(p => [...p, slide]);
+        setFuture([]);
+        const newId = `coupon_${Date.now()}`;
+        const newElement: BannerElement = {
+            id: newId,
+            type: 'coupon',
+            x: 35 + (((slide.elements?.length || 0) * 4) % 30),
+            y: 30 + (((slide.elements?.length || 0) * 4) % 30),
+            zIndex: (slide.elements?.length || 0) + 1,
+            opacity: 100,
+            ...couponElementPartial
+        };
+        setSlide(prev => ({
+            ...prev,
+            elements: [...(prev.elements || []), newElement]
+        }));
+        setSelectedElementId(newId);
     };
 
     const handleUpdateElement = (id: string, updated: Partial<BannerElement>) => {
@@ -515,11 +539,21 @@ function BannerEditorPageContent() {
         return '100%';
     };
 
+    const isElementSelected = Boolean(selectedElementId && (slide.elements || []).some(el => el.id === selectedElementId));
+    const isSidebarOpen = isElementSelected || activeTab === 'beneficios';
+
+    const getCanvasHeight = () => {
+        if (bgConfig.activeBreakpoint === 'tablet') return '260px';
+        if (bgConfig.activeBreakpoint === 'mobile') return '200px';
+        return isSidebarOpen ? '280px' : '350px';
+    };
+
     return (
         <AppLayout noScroll title="Carrossel Inicial & Agendamento">
             <div style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 270px',
+                gridTemplateColumns: isSidebarOpen ? '1fr 270px' : '1fr 0px',
+                transition: 'grid-template-columns 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                 height: '100%',
                 overflow: 'hidden',
                 boxSizing: 'border-box',
@@ -545,15 +579,18 @@ function BannerEditorPageContent() {
                         <div
                             ref={canvasRef}
                             onClick={(e) => {
-                                // Only deselect if clicking directly on canvas container background
-                                if (e.target === canvasRef.current) {
+                                if (Date.now() - justSelectedTimeRef.current < 500) {
+                                    return;
+                                }
+                                const target = e.target as HTMLElement;
+                                if (!target.closest('[data-canvas-element="true"]') && !target.closest('[data-resize-handle="true"]')) {
                                     setSelectedElementId(null);
                                 }
                             }}
                             style={{
                                 width: getCanvasWidth(),
                                 maxWidth: '100%',
-                                height: '280px',
+                                height: getCanvasHeight(),
                                 borderRadius: '12px',
                                 border: 'none',
                                 position: 'relative',
@@ -563,7 +600,7 @@ function BannerEditorPageContent() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-                                transition: 'width 0.3s ease-in-out',
+                                transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1), height 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                                 ...getCanvasStyle()
                             }}
                         >
@@ -688,21 +725,26 @@ function BannerEditorPageContent() {
                                 return (
                                     <div
                                         key={el.id}
+                                        data-canvas-element="true"
+                                        data-element-id={el.id}
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             setSelectedElementId(el.id);
                                         }}
                                         onMouseDown={(e) => {
                                             e.stopPropagation();
+                                            setSelectedElementId(el.id);
                                             handleElementMouseDown(el.id, e);
                                         }}
                                         style={{
                                             position: 'absolute',
                                             left: `${el.x}%`,
                                             top: `${el.y}%`,
-                                            width: `${el.width || 15}%`,
-                                            height: `${el.height || 15}%`,
-                                            transform: el.rotation ? `rotate(${el.rotation}deg)` : 'none',
+                                            width: `${el.width || (el.type === 'coupon' ? 22 : 15)}%`,
+                                            height: `${el.height || (el.type === 'coupon' ? 18 : 15)}%`,
+                                            minWidth: el.type === 'coupon' ? '160px' : 'auto',
+                                            minHeight: el.type === 'coupon' ? '80px' : 'auto',
+                                            transform: `rotate(${el.rotation || 0}deg) scaleX(${el.flipH ? -1 : 1}) scaleY(${el.flipV ? -1 : 1})`,
                                             opacity: (el.opacity ?? 100) / 100,
                                             zIndex,
                                             cursor: 'grab',
@@ -819,6 +861,65 @@ function BannerEditorPageContent() {
                                             )
                                         )}
 
+                                        {el.type === 'coupon' && (
+                                            <div style={{
+                                                width: '100%',
+                                                height: '100%',
+                                                backgroundColor: hexToRgba(el.bgColor || '#ffffff', el.bgOpacity !== undefined ? el.bgOpacity : 95),
+                                                backdropFilter: (el.backdropBlur ?? 8) > 0 ? `blur(${el.backdropBlur ?? 8}px)` : 'none',
+                                                WebkitBackdropFilter: (el.backdropBlur ?? 8) > 0 ? `blur(${el.backdropBlur ?? 8}px)` : 'none',
+                                                color: el.textColor || '#111827',
+                                                padding: el.padding ? `${el.padding}px` : '12px 16px',
+                                                borderRadius: `${el.borderRadius ?? 16}px`,
+                                                border: (el.borderStyle ?? 'solid') === 'dashed'
+                                                    ? `${el.borderWidth ?? 1.5}px dashed ${hexToRgba(el.borderColor || '#ff6b00', el.borderOpacity ?? 100)}`
+                                                    : ((el.borderStyle ?? 'solid') === 'glow'
+                                                        ? `${el.borderWidth ?? 2}px solid ${el.borderColor || '#ff6b00'}`
+                                                        : ((el.borderStyle ?? 'solid') === 'none' ? 'none' : `${el.borderWidth ?? 1.5}px solid ${hexToRgba(el.borderColor || '#ff6b00', el.borderOpacity ?? 100)}`)),
+                                                boxShadow: (el.borderStyle ?? 'solid') === 'glow' ? `0 0 20px ${hexToRgba(el.borderColor || '#ff6b00', 85)}, 0 8px 24px rgba(0, 0, 0, 0.2)` : '0 8px 24px rgba(0, 0, 0, 0.15)',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                textAlign: 'center',
+                                                position: 'relative',
+                                                fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit',
+                                                textTransform: (el.textTransform || 'none') as any,
+                                                boxSizing: 'border-box'
+                                            }}>
+                                                {(el.grainIntensity ?? 0) > 0 && (
+                                                    <div style={{
+                                                        position: 'absolute',
+                                                        inset: 0,
+                                                        borderRadius: 'inherit',
+                                                        opacity: (el.grainIntensity ?? 0) / 100,
+                                                        pointerEvents: 'none',
+                                                        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.25'/%3E%3C/svg%3E")`
+                                                    }} />
+                                                )}
+                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${el.couponValSize ?? 22}px`, fontWeight: el.fontWeight ?? 700, letterSpacing: '-0.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>
+                                                    {el.val || '20% OFF'}
+                                                </div>
+                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${el.couponMinSize ?? 11}px`, fontWeight: 500, opacity: 0.85, marginTop: '3px', whiteSpace: 'nowrap' }}>
+                                                    {el.min || 'Kits Presente'}
+                                                </div>
+                                                <div style={{
+                                                    fontSize: `${el.couponCodeSize ?? 10}px`,
+                                                    fontWeight: 700,
+                                                    fontFamily: 'monospace',
+                                                    padding: '3px 8px',
+                                                    backgroundColor: 'rgba(0, 0, 0, 0.08)',
+                                                    borderRadius: '6px',
+                                                    marginTop: '8px',
+                                                    letterSpacing: '0.08em',
+                                                    whiteSpace: 'nowrap',
+                                                    border: '1px solid rgba(0, 0, 0, 0.1)'
+                                                }}>
+                                                    CUPOM: {el.code || 'CUPOM'}
+                                                </div>
+                                            </div>
+                                        )}
+
                                         {/* Selection Handles (Rotation & 4 Corners) */}
                                         {isSelected && (
                                             <>
@@ -853,6 +954,40 @@ function BannerEditorPageContent() {
                                     </div>
                                 );
                             })}
+
+                            {/* Bottom Benefits Bar Preview Overlay */}
+                            {(bgConfig.benefitsBar?.enabled ?? true) && (
+                                <div style={{
+                                    position: 'absolute',
+                                    bottom: 0,
+                                    left: 0,
+                                    right: 0,
+                                    zIndex: 20,
+                                    backgroundColor: hexToRgba(bgConfig.benefitsBar?.bgColor || '#111114', bgConfig.benefitsBar?.bgOpacity ?? 90),
+                                    backdropFilter: 'blur(8px)',
+                                    WebkitBackdropFilter: 'blur(8px)',
+                                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                                    padding: '6px 12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-around',
+                                    gap: '8px',
+                                    fontFamily: bgConfig.benefitsBar?.fontFamily ? `${bgConfig.benefitsBar.fontFamily}, sans-serif` : 'Inter, sans-serif',
+                                    color: bgConfig.benefitsBar?.textColor || '#ffffff',
+                                    fontSize: '11px',
+                                    fontWeight: 500,
+                                    boxSizing: 'border-box'
+                                }}>
+                                    {(bgConfig.benefitsBar?.items || DEFAULT_BENEFITS_BAR_CONFIG.items)
+                                        .filter(item => item.enabled)
+                                        .map(item => (
+                                            <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
+                                                <BenefitIcon name={item.icon} size={14} color={bgConfig.benefitsBar?.iconColor || '#ff6b00'} />
+                                                <span>{item.text}</span>
+                                            </div>
+                                        ))}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -875,6 +1010,8 @@ function BannerEditorPageContent() {
                             onRedo={handleRedo}
                             canUndo={past.length > 0}
                             canRedo={future.length > 0}
+                            activeBreakpoint={bgConfig.activeBreakpoint || 'desktop'}
+                            onChangeBreakpoint={(bp) => setBgConfig(prev => ({ ...prev, activeBreakpoint: bp }))}
                         />
                     </div>
 
@@ -887,14 +1024,44 @@ function BannerEditorPageContent() {
                             />
                         </div>
                     )}
+
+                    {activeTab === 'cupons' && (
+                        <div style={{ padding: '0 8px' }}>
+                            <FigmaCouponsTable
+                                onAddCouponToBanner={handleAddCouponFromTable}
+                            />
+                        </div>
+                    )}
+
+                    {activeTab === 'beneficios' && (
+                        <div style={{ padding: '0 8px' }}>
+                            <FigmaBenefitsTable
+                                config={bgConfig.benefitsBar}
+                                onChangeConfig={(newBenefitsConfig) => setBgConfig(prev => ({ ...prev, benefitsBar: newBenefitsConfig }))}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {/* Right Sidebar Panel */}
-                <FigmaSidebarPanel
-                    slide={slide}
-                    selectedElementId={selectedElementId}
-                    onUpdateElement={handleUpdateElement}
-                />
+                <div style={{
+                    width: '270px',
+                    height: '100%',
+                    overflow: 'hidden',
+                    transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    transform: isSidebarOpen ? 'translateX(0)' : 'translateX(100%)',
+                    opacity: isSidebarOpen ? 1 : 0,
+                    pointerEvents: isSidebarOpen ? 'auto' : 'none'
+                }}>
+                    <FigmaSidebarPanel
+                        slide={slide}
+                        selectedElementId={selectedElementId}
+                        onUpdateElement={handleUpdateElement}
+                        activeTab={activeTab}
+                        benefitsConfig={bgConfig.benefitsBar}
+                        onChangeBenefitsConfig={(newBenefitsConfig) => setBgConfig(prev => ({ ...prev, benefitsBar: newBenefitsConfig }))}
+                    />
+                </div>
             </div>
 
             {/* Portal Footer */}

@@ -1,16 +1,19 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Eye, EyeOff, Minus } from 'lucide-react';
 
 interface SidebarPillInputProps {
-    label?: string;
+    label?: string | React.ReactNode;
     value: string | number;
     onChange?: (val: string) => void;
     width?: string;
     flex?: number;
     unit?: string;
     tag?: string;
+    title?: string;
+    min?: number;
+    max?: number;
 }
 
 export function SidebarPillInput({
@@ -20,10 +23,58 @@ export function SidebarPillInput({
     width,
     flex = 1,
     unit,
-    tag
+    tag,
+    title,
+    min,
+    max
 }: SidebarPillInputProps) {
+    const [unitHovered, setUnitHovered] = useState(false);
+    const [labelHovered, setLabelHovered] = useState(false);
+
+    const minBound = min !== undefined ? min : 0;
+    const maxBound = max !== undefined ? max : (unit === '%' ? 100 : (unit === '°' ? 360 : undefined));
+
+    const handleScrubMouseDown = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!onChange) return;
+
+        const startX = e.clientX;
+        const initialVal = parseFloat(String(value)) || 0;
+
+        const handleMouseMove = (moveEvt: MouseEvent) => {
+            const deltaX = moveEvt.clientX - startX;
+            const multiplier = moveEvt.shiftKey ? 10 : (moveEvt.altKey ? 0.1 : 1);
+            let rawNew = Math.round((initialVal + deltaX * multiplier) * 10) / 10;
+            if (minBound !== undefined) rawNew = Math.max(minBound, rawNew);
+            if (maxBound !== undefined) rawNew = Math.min(maxBound, rawNew);
+            onChange(rawNew.toString());
+        };
+
+        const handleMouseUp = () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+            document.body.style.cursor = 'default';
+        };
+
+        document.body.style.cursor = 'ew-resize';
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (!onChange) return;
+        const valStr = e.target.value;
+        const num = parseFloat(valStr);
+        if (!isNaN(num) && maxBound !== undefined && num > maxBound) {
+            onChange(maxBound.toString());
+            return;
+        }
+        onChange(valStr);
+    };
+
     return (
-        <div style={{
+        <div title={title} style={{
             display: 'flex',
             alignItems: 'center',
             height: '30px',
@@ -32,22 +83,36 @@ export function SidebarPillInput({
             padding: '0 8px',
             flex: flex,
             width: width || 'auto',
+            minWidth: 0,
             boxSizing: 'border-box'
         }}>
             {label && (
-                <span style={{
-                    color: '#a1a1aa',
-                    marginRight: '4px',
-                    fontWeight: 400,
-                    fontSize: '11px'
-                }}>
+                <span
+                    onMouseEnter={() => setLabelHovered(true)}
+                    onMouseLeave={() => setLabelHovered(false)}
+                    onMouseDown={handleScrubMouseDown}
+                    style={{
+                        color: labelHovered ? '#ffffff' : '#a1a1aa',
+                        backgroundColor: labelHovered ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+                        borderRadius: '3px',
+                        padding: '1px 3px',
+                        marginRight: '2px',
+                        fontWeight: 400,
+                        fontSize: '11px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        cursor: 'ew-resize',
+                        userSelect: 'none',
+                        transition: 'all 0.15s ease'
+                    }}
+                >
                     {label}
                 </span>
             )}
             <input
                 type="text"
                 value={value}
-                onChange={(e) => onChange?.(e.target.value)}
+                onChange={handleInputChange}
                 style={{
                     width: '100%',
                     background: 'none',
@@ -55,7 +120,8 @@ export function SidebarPillInput({
                     color: '#ffffff',
                     fontSize: '11px',
                     fontWeight: 400,
-                    outline: 'none'
+                    outline: 'none',
+                    textAlign: 'center'
                 }}
             />
             {tag && (
@@ -64,10 +130,82 @@ export function SidebarPillInput({
                 </span>
             )}
             {unit && (
-                <span style={{ color: '#a1a1aa', fontSize: '11px', marginLeft: '2px', fontWeight: 400 }}>
+                <span
+                    onMouseEnter={() => setUnitHovered(true)}
+                    onMouseLeave={() => setUnitHovered(false)}
+                    onMouseDown={handleScrubMouseDown}
+                    style={{
+                        color: unitHovered ? '#ffffff' : '#a1a1aa',
+                        backgroundColor: unitHovered ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+                        borderRadius: '3px',
+                        padding: '1px 3px',
+                        marginLeft: '1px',
+                        fontWeight: unitHovered ? 500 : 400,
+                        fontSize: '11px',
+                        cursor: 'ew-resize',
+                        userSelect: 'none',
+                        transition: 'all 0.15s ease'
+                    }}
+                >
                     {unit}
                 </span>
             )}
+        </div>
+    );
+}
+
+interface SidebarSliderInputProps {
+    label?: string | React.ReactNode;
+    value: number;
+    onChange: (val: number) => void;
+    min?: number;
+    max?: number;
+    unit?: string;
+    title?: string;
+}
+
+export function SidebarSliderInput({
+    label,
+    value,
+    onChange,
+    min = 0,
+    max = 40,
+    unit = 'px',
+    title
+}: SidebarSliderInputProps) {
+    return (
+        <div title={title} style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            height: '30px',
+            backgroundColor: '#27272a',
+            borderRadius: '6px',
+            padding: '0 8px',
+            width: '100%',
+            boxSizing: 'border-box'
+        }}>
+            {label && (
+                <span style={{ color: '#a1a1aa', fontSize: '11px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                    {label}
+                </span>
+            )}
+            <input
+                type="range"
+                min={min}
+                max={max}
+                value={value}
+                onChange={(e) => onChange(Number(e.target.value))}
+                style={{
+                    flex: 1,
+                    accentColor: '#007af5',
+                    cursor: 'pointer',
+                    height: '4px'
+                }}
+            />
+            <span style={{ color: '#ffffff', fontSize: '11px', fontFamily: 'monospace', flexShrink: 0 }}>
+                {value}{unit}
+            </span>
         </div>
     );
 }

@@ -9,6 +9,7 @@ interface FigmaColorPickerPopoverProps {
     onChangeColor: (hex: string) => void;
     onChangeOpacity: (opacity: number) => void;
     onClose?: () => void;
+    align?: 'left' | 'right';
 }
 
 // Math helpers for Color conversions & WCAG Contrast
@@ -77,7 +78,8 @@ export function FigmaColorPickerPopover({
     opacity,
     onChangeColor,
     onChangeOpacity,
-    onClose
+    onClose,
+    align = 'right'
 }: FigmaColorPickerPopoverProps) {
     const initialRgb = hexToRgb(color);
     const initialHsv = rgbToHsv(initialRgb.r, initialRgb.g, initialRgb.b);
@@ -150,14 +152,13 @@ export function FigmaColorPickerPopover({
         window.addEventListener('touchend', onUp);
     };
 
-    // Hue Drag
+    // Hue Slider Drag
     const handleHueMove = useCallback((e: MouseEvent | TouchEvent) => {
         if (!hueSliderRef.current) return;
         const rect = hueSliderRef.current.getBoundingClientRect();
         const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
         const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
         const newHue = Math.round((x / rect.width) * 360);
-
         setHue(newHue);
         updateColorFromHsv(newHue, sat, val);
     }, [sat, val, updateColorFromHsv]);
@@ -177,15 +178,14 @@ export function FigmaColorPickerPopover({
         window.addEventListener('touchend', onUp);
     };
 
-    // Alpha Drag
+    // Alpha Slider Drag
     const handleAlphaMove = useCallback((e: MouseEvent | TouchEvent) => {
         if (!alphaSliderRef.current) return;
         const rect = alphaSliderRef.current.getBoundingClientRect();
         const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
         const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-        const newAlpha = Math.round((x / rect.width) * 100);
-
-        onChangeOpacity(newAlpha);
+        const newOpacity = Math.round((x / rect.width) * 100);
+        onChangeOpacity(newOpacity);
     }, [onChangeOpacity]);
 
     const handleAlphaMouseDown = (e: React.MouseEvent | React.TouchEvent) => {
@@ -203,19 +203,17 @@ export function FigmaColorPickerPopover({
         window.addEventListener('touchend', onUp);
     };
 
-    // EyeDropper API
+    // EyeDropper API (Native Screen Color Picker)
     const handleEyeDropper = async () => {
-        if (typeof window !== 'undefined' && 'EyeDropper' in window) {
-            try {
-                // @ts-expect-error EyeDropper API
-                const eyeDropper = new window.EyeDropper();
-                const result = await eyeDropper.open();
-                if (result?.sRGBHex) {
-                    onChangeColor(result.sRGBHex);
-                }
-            } catch {
-                // Cancelled
+        if (!('EyeDropper' in window)) return;
+        try {
+            const eyeDropper = new (window as any).EyeDropper();
+            const result = await eyeDropper.open();
+            if (result?.sRGBHex) {
+                onChangeColor(result.sRGBHex);
             }
+        } catch {
+            // User cancelled EyeDropper
         }
     };
 
@@ -229,7 +227,8 @@ export function FigmaColorPickerPopover({
             style={{
                 position: 'absolute',
                 top: '36px',
-                left: '0',
+                right: align === 'right' ? '0' : 'auto',
+                left: align === 'left' ? '0' : 'auto',
                 zIndex: 9999,
                 width: '210px',
                 backgroundColor: '#2c2c2c',
@@ -281,27 +280,7 @@ export function FigmaColorPickerPopover({
                     overflow: 'hidden'
                 }}
             >
-                {/* Dotted Grid Pattern overlay under curve */}
-                <svg viewBox="0 0 200 135" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-                    <defs>
-                        <pattern id="figmaDots" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse">
-                            <circle cx="2" cy="2" r="0.8" fill="#ffffff" opacity="0.3" />
-                        </pattern>
-                    </defs>
 
-                    <path
-                        d="M 0 75 Q 110 45, 200 20 L 200 135 L 0 135 Z"
-                        fill="url(#figmaDots)"
-                    />
-
-                    <path
-                        d="M 0 75 Q 110 45, 200 20"
-                        fill="none"
-                        stroke="#ffffff"
-                        strokeWidth="1.5"
-                        opacity="0.8"
-                    />
-                </svg>
 
                 {/* Draggable Circle Handle */}
                 <div
@@ -382,7 +361,7 @@ export function FigmaColorPickerPopover({
                         </div>
                     </div>
 
-                    {/* Alpha / Opacity Slider Bar (Com Fundo Claro de Xadrez e Opacidade Dinâmica) */}
+                    {/* Alpha / Opacity Slider Bar com Fundo Claro Destacado */}
                     <div
                         ref={alphaSliderRef}
                         onMouseDown={handleAlphaMouseDown}
@@ -392,10 +371,14 @@ export function FigmaColorPickerPopover({
                             width: '100%',
                             height: '10px',
                             borderRadius: '4px',
+                            backgroundColor: '#ffffff',
                             backgroundImage: `
-                                linear-gradient(to right, transparent, ${color}),
-                                repeating-conic-gradient(#e0e0e0 0% 25%, #ffffff 0% 50%) 0% 0% / 6px 6px
+                                linear-gradient(to right, rgba(255,255,255,0), ${color}),
+                                repeating-conic-gradient(#e0e0e0 0% 25%, #ffffff 0% 50%)
                             `,
+                            backgroundSize: '100% 100%, 6px 6px',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            boxSizing: 'border-box',
                             cursor: 'pointer'
                         }}
                     >
@@ -410,10 +393,8 @@ export function FigmaColorPickerPopover({
                                 borderRadius: '50%',
                                 border: '2px solid #ffffff',
                                 backgroundColor: color,
-                                opacity: opacity / 100,
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
-                                pointerEvents: 'none',
-                                transition: 'left 0.05s linear, opacity 0.05s linear'
+                                boxShadow: '0 1px 4px rgba(0,0,0,0.7)',
+                                pointerEvents: 'none'
                             }}
                         />
                     </div>
