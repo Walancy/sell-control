@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-export type TabId = 'fundo' | 'cupons' | 'beneficios';
+export type TabId = 'fundo' | 'cupons' | 'beneficios' | 'agendamento';
 
 interface FigmaTabHeaderProps {
     activeTab: TabId;
@@ -13,7 +13,8 @@ export function FigmaTabHeader({ activeTab, onChangeTab }: FigmaTabHeaderProps) 
     const tabs: Array<{ id: TabId; label: string }> = [
         { id: 'fundo', label: 'Fundo' },
         { id: 'cupons', label: 'Cupons' },
-        { id: 'beneficios', label: 'Benefícios' }
+        { id: 'beneficios', label: 'Benefícios' },
+        { id: 'agendamento', label: 'Agendamento & Geral' }
     ];
 
     return (

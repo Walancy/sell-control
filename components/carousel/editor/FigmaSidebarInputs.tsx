@@ -14,6 +14,7 @@ interface SidebarPillInputProps {
     title?: string;
     min?: number;
     max?: number;
+    step?: number;
 }
 
 export function SidebarPillInput({
@@ -26,7 +27,8 @@ export function SidebarPillInput({
     tag,
     title,
     min,
-    max
+    max,
+    step
 }: SidebarPillInputProps) {
     const [unitHovered, setUnitHovered] = useState(false);
     const [labelHovered, setLabelHovered] = useState(false);
@@ -44,6 +46,14 @@ export function SidebarPillInput({
 
         const handleMouseMove = (moveEvt: MouseEvent) => {
             const deltaX = moveEvt.clientX - startX;
+            if (step) {
+                const stepsCount = Math.round(deltaX / 8);
+                let rawNew = Math.round((initialVal + stepsCount * step) / step) * step;
+                if (minBound !== undefined) rawNew = Math.max(minBound, rawNew);
+                if (maxBound !== undefined) rawNew = Math.min(maxBound, rawNew);
+                onChange(rawNew.toString());
+                return;
+            }
             const multiplier = moveEvt.shiftKey ? 10 : (moveEvt.altKey ? 0.1 : 1);
             let rawNew = Math.round((initialVal + deltaX * multiplier) * 10) / 10;
             if (minBound !== undefined) rawNew = Math.max(minBound, rawNew);

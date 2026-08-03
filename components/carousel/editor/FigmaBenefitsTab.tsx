@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Plus, Trash2, CheckCircle, Circle } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { BenefitsBarConfig, BenefitItem } from '@/lib/types/bannerEditor';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { SidebarPillInput } from './FigmaSidebarInputs';
@@ -14,6 +14,7 @@ export const DEFAULT_BENEFITS_BAR_CONFIG: BenefitsBarConfig = {
     fontFamily: 'Inter',
     textColor: '#ffffff',
     iconColor: '#ff6b00',
+    fontSize: 8,
     items: [
         { id: 'b1', text: 'Frete Grátis acima de R$ 199', icon: 'Truck', enabled: true },
         { id: 'b2', text: 'Até 6x sem juros no cartão', icon: 'CreditCard', enabled: true },
@@ -40,7 +41,11 @@ const fontFamiliesOptions = [
     { label: 'Pacifico', value: 'Pacifico' }
 ];
 
-const iconOptions = BENEFIT_ICONS.map(i => ({ label: i.label, value: i.value }));
+const iconOptions = BENEFIT_ICONS.map(i => ({
+    label: '',
+    value: i.value,
+    icon: <BenefitIcon name={i.value} size={15} />
+}));
 
 interface FigmaBenefitsTabProps {
     config?: BenefitsBarConfig;
@@ -96,6 +101,7 @@ export function FigmaBenefitsTab({ config, onChangeConfig }: FigmaBenefitsTabPro
                     {/* Font Dropdown */}
                     <div style={{ width: '140px' }}>
                         <CustomDropdown
+                            compact
                             options={fontFamiliesOptions}
                             value={currentConfig.fontFamily || 'Inter'}
                             onChange={(val) => updateConfig({ fontFamily: val })}
@@ -163,14 +169,42 @@ export function FigmaBenefitsTab({ config, onChangeConfig }: FigmaBenefitsTabPro
                         <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', backgroundColor: 'rgba(255, 255, 255, 0.04)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
                             <button
                                 type="button"
+                                role="switch"
+                                aria-checked={item.enabled}
                                 onClick={() => handleUpdateItem(item.id, { enabled: !item.enabled })}
-                                style={{ background: 'none', border: 'none', color: item.enabled ? '#10b981' : '#6b7280', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                                style={{
+                                    position: 'relative',
+                                    width: '32px',
+                                    height: '18px',
+                                    borderRadius: '999px',
+                                    backgroundColor: item.enabled ? '#10b981' : 'rgba(255, 255, 255, 0.15)',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    padding: '2px',
+                                    transition: 'background-color 0.2s ease',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    flexShrink: 0
+                                }}
+                                title={item.enabled ? 'Benefício Ativo' : 'Benefício Inativo'}
                             >
-                                {item.enabled ? <CheckCircle size={16} /> : <Circle size={16} />}
+                                <span
+                                    style={{
+                                        width: '14px',
+                                        height: '14px',
+                                        borderRadius: '50%',
+                                        backgroundColor: '#ffffff',
+                                        transform: item.enabled ? 'translateX(14px)' : 'translateX(0px)',
+                                        transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                                        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)'
+                                    }}
+                                />
                             </button>
 
-                            <div style={{ width: '160px' }}>
+                            <div style={{ width: '46px' }}>
                                 <CustomDropdown
+                                    grid
+                                    gridColumns={4}
                                     options={iconOptions}
                                     value={item.icon || 'Truck'}
                                     onChange={(val) => handleUpdateItem(item.id, { icon: val })}

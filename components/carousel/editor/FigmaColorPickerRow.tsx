@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { FigmaColorPickerPopover } from './background/FigmaColorPickerPopover';
 
 interface FigmaColorPickerRowProps {
@@ -23,10 +24,41 @@ export function FigmaColorPickerSwatch({
     onChangeOpacity?: (opacity: number) => void;
 }) {
     const [showPicker, setShowPicker] = useState(false);
+    const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0 });
+    const triggerRef = useRef<HTMLDivElement>(null);
     const hexVal = (color || '#ffffff').toUpperCase();
 
+    const updatePosition = () => {
+        if (triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            const calculatedLeft = Math.max(10, rect.right - 210);
+            setPopoverPos({
+                top: rect.bottom + 6,
+                left: calculatedLeft
+            });
+        }
+    };
+
+    const togglePicker = () => {
+        if (!showPicker) {
+            updatePosition();
+        }
+        setShowPicker(!showPicker);
+    };
+
+    useEffect(() => {
+        if (!showPicker) return;
+        const handleScrollOrResize = () => updatePosition();
+        window.addEventListener('scroll', handleScrollOrResize, true);
+        window.addEventListener('resize', handleScrollOrResize);
+        return () => {
+            window.removeEventListener('scroll', handleScrollOrResize, true);
+            window.removeEventListener('resize', handleScrollOrResize);
+        };
+    }, [showPicker]);
+
     return (
-        <div style={{ position: 'relative' }}>
+        <div ref={triggerRef} style={{ position: 'relative' }}>
             <div style={{
                 width: '32px',
                 height: '30px',
@@ -39,7 +71,7 @@ export function FigmaColorPickerSwatch({
             }}>
                 <button
                     type="button"
-                    onClick={() => setShowPicker(!showPicker)}
+                    onClick={togglePicker}
                     title="Abrir seletor de cores"
                     style={{
                         width: '100%',
@@ -54,16 +86,18 @@ export function FigmaColorPickerSwatch({
                 />
             </div>
 
-            {showPicker && (
-                <div style={{ position: 'absolute', right: 0, top: '34px', zIndex: 1000 }}>
+            {showPicker && typeof window !== 'undefined' && createPortal(
+                <div style={{ position: 'fixed', left: `${popoverPos.left}px`, top: `${popoverPos.top}px`, zIndex: 999999 }}>
                     <FigmaColorPickerPopover
                         color={hexVal}
                         opacity={opacity}
                         onChangeColor={onChangeColor}
                         onChangeOpacity={(op) => onChangeOpacity?.(op)}
                         onClose={() => setShowPicker(false)}
+                        style={{ position: 'relative', top: 0, left: 0, right: 'auto' }}
                     />
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

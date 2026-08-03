@@ -1,10 +1,10 @@
 "use client";
 
 import React from 'react';
-import { Plus, Trash2, CheckCircle, Circle } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { BenefitsBarConfig, BenefitItem } from '@/lib/types/bannerEditor';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
-import { BENEFIT_ICONS } from './BenefitIcon';
+import { BENEFIT_ICONS, BenefitIcon } from './BenefitIcon';
 
 export const DEFAULT_BENEFITS_BAR_CONFIG: BenefitsBarConfig = {
     enabled: true,
@@ -13,6 +13,7 @@ export const DEFAULT_BENEFITS_BAR_CONFIG: BenefitsBarConfig = {
     fontFamily: 'Inter',
     textColor: '#ffffff',
     iconColor: '#ff6b00',
+    fontSize: 8,
     items: [
         { id: 'b1', text: 'Frete Grátis acima de R$ 199', icon: 'Truck', enabled: true },
         { id: 'b2', text: 'Até 6x sem juros no cartão', icon: 'CreditCard', enabled: true },
@@ -21,7 +22,11 @@ export const DEFAULT_BENEFITS_BAR_CONFIG: BenefitsBarConfig = {
     ]
 };
 
-const iconOptions = BENEFIT_ICONS.map(i => ({ label: i.label, value: i.value }));
+const iconOptions = BENEFIT_ICONS.map(i => ({
+    label: '',
+    value: i.value,
+    icon: <BenefitIcon name={i.value} size={15} />
+}));
 
 interface FigmaBenefitsTableProps {
     config?: BenefitsBarConfig;
@@ -29,7 +34,11 @@ interface FigmaBenefitsTableProps {
 }
 
 export function FigmaBenefitsTable({ config, onChangeConfig }: FigmaBenefitsTableProps) {
-    const currentConfig: BenefitsBarConfig = config || DEFAULT_BENEFITS_BAR_CONFIG;
+    const currentConfig: BenefitsBarConfig = {
+        ...DEFAULT_BENEFITS_BAR_CONFIG,
+        ...(config || {}),
+        items: (config?.items && config.items.length > 0) ? config.items : DEFAULT_BENEFITS_BAR_CONFIG.items
+    };
 
     const updateConfig = (updated: Partial<BenefitsBarConfig>) => {
         onChangeConfig({ ...currentConfig, ...updated });
@@ -58,16 +67,57 @@ export function FigmaBenefitsTable({ config, onChangeConfig }: FigmaBenefitsTabl
     };
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 14px', backgroundColor: 'var(--bg-secondary, rgba(255, 255, 255, 0.02))', borderRadius: '10px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text-primary, #ffffff)' }}>Itens de Benefícios</span>
-                <button
-                    type="button"
-                    onClick={handleAddItem}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', backgroundColor: 'var(--accent-blue, #007af5)', color: '#ffffff', border: 'none', fontSize: '12px', fontWeight: 500, cursor: 'pointer', height: '32px' }}
-                >
-                    <Plus size={14} /> Adicionar Benefício
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 400, color: 'var(--text-secondary, #a1a1aa)' }}>
+                            Exibir Barra de Benefícios
+                        </span>
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={currentConfig.enabled}
+                            onClick={() => updateConfig({ enabled: !currentConfig.enabled })}
+                            style={{
+                                position: 'relative',
+                                width: '32px',
+                                height: '18px',
+                                borderRadius: '999px',
+                                backgroundColor: currentConfig.enabled ? '#007af5' : 'rgba(255, 255, 255, 0.15)',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: '2px',
+                                transition: 'background-color 0.2s ease',
+                                display: 'flex',
+                                alignItems: 'center',
+                                flexShrink: 0
+                            }}
+                            title={currentConfig.enabled ? 'Barra de Benefícios Ativa' : 'Barra de Benefícios Inativa'}
+                        >
+                            <span
+                                style={{
+                                    width: '14px',
+                                    height: '14px',
+                                    borderRadius: '50%',
+                                    backgroundColor: '#ffffff',
+                                    transform: currentConfig.enabled ? 'translateX(14px)' : 'translateX(0px)',
+                                    transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)'
+                                }}
+                            />
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleAddItem}
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', backgroundColor: 'var(--accent-blue, #007af5)', color: '#ffffff', border: 'none', fontSize: '12px', fontWeight: 500, cursor: 'pointer', height: '32px' }}
+                    >
+                        <Plus size={14} /> Adicionar Benefício
+                    </button>
+                </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -75,15 +125,42 @@ export function FigmaBenefitsTable({ config, onChangeConfig }: FigmaBenefitsTabl
                     <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 10px', backgroundColor: 'var(--bg-card, rgba(255, 255, 255, 0.04))', borderRadius: '8px' }}>
                         <button
                             type="button"
+                            role="switch"
+                            aria-checked={item.enabled}
                             onClick={() => handleUpdateItem(item.id, { enabled: !item.enabled })}
-                            style={{ background: 'none', border: 'none', color: item.enabled ? 'var(--accent-green, #10b981)' : 'var(--text-muted, #6b7280)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                            style={{
+                                position: 'relative',
+                                width: '32px',
+                                height: '18px',
+                                borderRadius: '999px',
+                                backgroundColor: item.enabled ? '#10b981' : 'rgba(255, 255, 255, 0.15)',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: '2px',
+                                transition: 'background-color 0.2s ease',
+                                display: 'flex',
+                                alignItems: 'center',
+                                flexShrink: 0
+                            }}
                             title={item.enabled ? 'Benefício Ativo' : 'Benefício Inativo'}
                         >
-                            {item.enabled ? <CheckCircle size={16} /> : <Circle size={16} />}
+                            <span
+                                style={{
+                                    width: '14px',
+                                    height: '14px',
+                                    borderRadius: '50%',
+                                    backgroundColor: '#ffffff',
+                                    transform: item.enabled ? 'translateX(14px)' : 'translateX(0px)',
+                                    transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)'
+                                }}
+                            />
                         </button>
 
-                        <div style={{ width: '170px' }}>
+                        <div style={{ width: '46px' }}>
                             <CustomDropdown
+                                grid
+                                gridColumns={4}
                                 options={iconOptions}
                                 value={item.icon || 'Truck'}
                                 onChange={(val) => handleUpdateItem(item.id, { icon: val })}

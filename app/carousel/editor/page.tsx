@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { supabase } from '@/lib/supabase';
 import { BannerCanvasPreview, hexToRgba } from '@/components/carousel/editor/BannerCanvasPreview';
 import { HeroSlideData, BannerElement } from '@/lib/types/bannerEditor';
@@ -11,11 +12,13 @@ import { FigmaTabHeader, TabId } from '@/components/carousel/editor/FigmaTabHead
 import { FigmaBackgroundTab } from '@/components/carousel/editor/FigmaBackgroundTab';
 import { FigmaCouponsTable } from '@/components/carousel/editor/FigmaCouponsTable';
 import { FigmaBenefitsTable, DEFAULT_BENEFITS_BAR_CONFIG } from '@/components/carousel/editor/FigmaBenefitsTable';
+import { FigmaScheduleTab } from '@/components/carousel/editor/FigmaScheduleTab';
 import { BenefitIcon } from '@/components/carousel/editor/BenefitIcon';
 import { FigmaFloatingToolbar } from '@/components/carousel/editor/FigmaFloatingToolbar';
 import { FigmaSidebarPanel } from '@/components/carousel/editor/FigmaSidebarPanel';
 import { FigmaEditorFooter } from '@/components/carousel/editor/FigmaEditorFooter';
 import { BackgroundConfig } from '@/components/carousel/editor/background/types';
+import { Scale } from 'lucide-react';
 
 const DEFAULT_CONFIG = {
     imagePositionX: 50,
@@ -34,12 +37,14 @@ export default function BannerEditorPage() {
 }
 
 function BannerEditorPageContent() {
+    const router = useRouter();
     const searchParams = useSearchParams();
     const slideId = searchParams.get('id');
 
     const canvasRef = useRef<HTMLDivElement>(null);
 
     const [saving, setSaving] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
     const [mounted, setMounted] = useState(false);
     const [activeTab, setActiveTab] = useState<TabId>('fundo');
     const [activeTool, setActiveTool] = useState<string>('select');
@@ -84,7 +89,8 @@ function BannerEditorPageContent() {
         patternRotation: 0,
         patternOpacity: 20,
         effects: { blur: 0, brightness: 100, contrast: 100, saturation: 100, vignette: 0, grain: 0 },
-        activeBreakpoint: 'desktop'
+        activeBreakpoint: 'desktop',
+        benefitsBar: DEFAULT_BENEFITS_BAR_CONFIG
     });
 
     const [slide, setSlide] = useState<HeroSlideData>({
@@ -103,10 +109,45 @@ function BannerEditorPageContent() {
 
     const [past, setPast] = useState<HeroSlideData[]>([]);
     const [future, setFuture] = useState<HeroSlideData[]>([]);
+    const [canvasWidth, setCanvasWidth] = useState<number>(900);
+    const [isScaleMode, setIsScaleMode] = useState<boolean>(false);
     const justSelectedTimeRef = useRef<number>(0);
 
     useEffect(() => {
         setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const activeEl = document.activeElement;
+            const isEditing = activeEl && (
+                activeEl.tagName === 'INPUT' ||
+                activeEl.tagName === 'TEXTAREA' ||
+                (activeEl as HTMLElement).isContentEditable
+            );
+            if (isEditing) return;
+
+            if (e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setIsScaleMode(prev => !prev);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
+    useEffect(() => {
+        if (!canvasRef.current) return;
+        const observer = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.contentRect.width > 0) {
+                    setCanvasWidth(entry.contentRect.width);
+                }
+            }
+        });
+        observer.observe(canvasRef.current);
+        return () => observer.disconnect();
     }, []);
 
     useEffect(() => {
@@ -116,6 +157,9 @@ function BannerEditorPageContent() {
                 const { data, error } = await supabase.from('hero_slides').select('*').eq('id', slideId).single();
                 if (!error && data) {
                     setSlide({ ...data, elements: data.elements || [], config: data.config || DEFAULT_CONFIG });
+                    if (data.config && Object.keys(data.config).length > 0) {
+                        setBgConfig(prev => ({ ...prev, ...data.config }));
+                    }
                 }
             } catch (err) {
                 console.error('Error loading slide:', err);
@@ -143,14 +187,36 @@ function BannerEditorPageContent() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            if (slide.id) {
-                await supabase.from('hero_slides').update(slide).eq('id', slide.id);
+            const { id, created_at, ...cleanSlideData } = slide;
+            const payload = {
+                ...cleanSlideData,
+                config: bgConfig
+            };
+            if (id) {
+                const { error } = await supabase.from('hero_slides').update(payload).eq('id', id);
+                if (error) throw error;
             } else {
-                await supabase.from('hero_slides').insert([slide]);
+                const { data, error } = await supabase.from('hero_slides').insert([payload]).select().single();
+                if (error) throw error;
+                if (data) {
+                    setSlide(prev => ({ ...prev, id: data.id }));
+                }
             }
-            alert('Banner salvo com sucesso!');
+            setToasts(prev => [...prev, {
+                id: Date.now().toString(),
+                message: 'Banner salvo com sucesso!',
+                type: 'success'
+            }]);
+            setTimeout(() => {
+                router.push('/carousel');
+            }, 500);
         } catch (err) {
             console.error('Error saving slide:', err);
+            setToasts(prev => [...prev, {
+                id: Date.now().toString(),
+                message: 'Erro ao salvar o banner no banco de dados.',
+                type: 'error'
+            }]);
         } finally {
             setSaving(false);
         }
@@ -382,10 +448,17 @@ function BannerEditorPageContent() {
 
         const startX = e.clientX;
         const startY = e.clientY;
-        const startW = targetEl.width || 15;
-        const startH = targetEl.height || 15;
+        const startW = targetEl.width || (targetEl.type === 'coupon' ? 22 : 15);
+        const startH = targetEl.height || (targetEl.type === 'coupon' ? 18 : 15);
         const startElX = targetEl.x ?? 0;
         const startElY = targetEl.y ?? 0;
+        const startFontSize = targetEl.fontSize || 24;
+        const startValSize = targetEl.couponValSize ?? 22;
+        const startMinSize = targetEl.couponMinSize ?? 11;
+        const startCodeSize = targetEl.couponCodeSize ?? 10;
+        const startBorderWidth = targetEl.borderWidth ?? 1.5;
+        const startPadding = targetEl.padding ?? 12;
+        const startBorderRadius = targetEl.borderRadius ?? 16;
         const rect = canvasRef.current.getBoundingClientRect();
 
         const handleMouseUp = () => {
@@ -422,12 +495,28 @@ function BannerEditorPageContent() {
                 newY = startElY + (startH - newH);
             }
 
-            handleUpdateElement(id, {
+            const updated: Partial<BannerElement> = {
                 width: Math.round(newW),
                 height: Math.round(newH),
                 x: Math.round(newX),
                 y: Math.round(newY)
-            });
+            };
+
+            if (isScaleMode) {
+                const scaleRatio = newW / startW;
+                if (targetEl.type === 'text') {
+                    updated.fontSize = Math.max(8, Math.round(startFontSize * scaleRatio));
+                } else if (targetEl.type === 'coupon') {
+                    updated.couponValSize = Math.max(10, Math.round(startValSize * scaleRatio));
+                    updated.couponMinSize = Math.max(8, Math.round(startMinSize * scaleRatio));
+                    updated.couponCodeSize = Math.max(7, Math.round(startCodeSize * scaleRatio));
+                    updated.borderWidth = Math.max(1, Math.round(startBorderWidth * scaleRatio * 10) / 10);
+                    updated.padding = Math.max(4, Math.round(startPadding * scaleRatio));
+                    updated.borderRadius = Math.max(0, Math.round(startBorderRadius * scaleRatio));
+                }
+            }
+
+            handleUpdateElement(id, updated);
         };
 
         window.addEventListener('mousemove', handleMouseMove);
@@ -542,10 +631,13 @@ function BannerEditorPageContent() {
     const isElementSelected = Boolean(selectedElementId && (slide.elements || []).some(el => el.id === selectedElementId));
     const isSidebarOpen = isElementSelected || activeTab === 'beneficios';
 
+    const baseWidth = bgConfig.activeBreakpoint === 'mobile' ? 375 : 900;
+    const scaleFactor = Math.max(0.35, canvasWidth / baseWidth);
+
     const getCanvasHeight = () => {
         if (bgConfig.activeBreakpoint === 'tablet') return '260px';
-        if (bgConfig.activeBreakpoint === 'mobile') return '200px';
-        return isSidebarOpen ? '280px' : '350px';
+        if (bgConfig.activeBreakpoint === 'mobile') return '468px';
+        return 'auto';
     };
 
     return (
@@ -590,7 +682,7 @@ function BannerEditorPageContent() {
                             style={{
                                 width: getCanvasWidth(),
                                 maxWidth: '100%',
-                                height: getCanvasHeight(),
+                                aspectRatio: bgConfig.activeBreakpoint === 'mobile' ? '4 / 5' : (bgConfig.activeBreakpoint === 'tablet' ? '16 / 4.5' : '16 / 3.5'),
                                 borderRadius: '12px',
                                 border: 'none',
                                 position: 'relative',
@@ -600,10 +692,33 @@ function BannerEditorPageContent() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-                                transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1), height 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                                 ...getCanvasStyle()
                             }}
                         >
+                            {/* Floating Scale Mode Badge (K key) */}
+                            {isScaleMode && (
+                                <div style={{
+                                    position: 'absolute',
+                                    top: 12,
+                                    left: 12,
+                                    zIndex: 90,
+                                    backgroundColor: '#007af5',
+                                    color: '#ffffff',
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    padding: '5px 12px',
+                                    borderRadius: '20px',
+                                    boxShadow: '0 4px 16px rgba(0, 122, 245, 0.45)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    pointerEvents: 'none'
+                                }}>
+                                    <Scale size={13} /> Modo Escala Ativo (Fonte & Conteúdo) — Pressione K para desativar
+                                </div>
+                            )}
+
                             {/* Image background if image type */}
                             {bgConfig.type === 'image' && bgConfig.imageUrl && (
                                 <div style={{
@@ -740,10 +855,10 @@ function BannerEditorPageContent() {
                                             position: 'absolute',
                                             left: `${el.x}%`,
                                             top: `${el.y}%`,
-                                            width: `${el.width || (el.type === 'coupon' ? 22 : 15)}%`,
-                                            height: `${el.height || (el.type === 'coupon' ? 18 : 15)}%`,
-                                            minWidth: el.type === 'coupon' ? '160px' : 'auto',
-                                            minHeight: el.type === 'coupon' ? '80px' : 'auto',
+                                            width: `${el.width || (el.type === 'coupon' ? 26 : 15)}%`,
+                                            height: `${el.height || (el.type === 'coupon' ? 54 : 15)}%`,
+                                            minWidth: '0px',
+                                            minHeight: '0px',
                                             transform: `rotate(${el.rotation || 0}deg) scaleX(${el.flipH ? -1 : 1}) scaleY(${el.flipV ? -1 : 1})`,
                                             opacity: (el.opacity ?? 100) / 100,
                                             zIndex,
@@ -807,7 +922,7 @@ function BannerEditorPageContent() {
                                                         width: '100%',
                                                         height: '100%',
                                                         fontFamily: el.fontFamily || 'Inter, sans-serif',
-                                                        fontSize: `${el.fontSize || 24}px`,
+                                                        fontSize: `${Math.max(8, Math.round((el.fontSize || 24) * scaleFactor))}px`,
                                                         fontWeight: el.fontWeight || 600,
                                                         fontStyle: el.fontStyle || 'normal',
                                                         textDecoration: el.textDecoration || 'none',
@@ -835,7 +950,7 @@ function BannerEditorPageContent() {
                                                         width: '100%',
                                                         height: '100%',
                                                         fontFamily: el.fontFamily || 'Inter, sans-serif',
-                                                        fontSize: `${el.fontSize || 24}px`,
+                                                        fontSize: `${Math.max(8, Math.round((el.fontSize || 24) * scaleFactor))}px`,
                                                         fontWeight: el.fontWeight || 600,
                                                         fontStyle: el.fontStyle || 'normal',
                                                         textDecoration: el.textDecoration || 'none',
@@ -869,8 +984,8 @@ function BannerEditorPageContent() {
                                                 backdropFilter: (el.backdropBlur ?? 8) > 0 ? `blur(${el.backdropBlur ?? 8}px)` : 'none',
                                                 WebkitBackdropFilter: (el.backdropBlur ?? 8) > 0 ? `blur(${el.backdropBlur ?? 8}px)` : 'none',
                                                 color: el.textColor || '#111827',
-                                                padding: el.padding ? `${el.padding}px` : '12px 16px',
-                                                borderRadius: `${el.borderRadius ?? 16}px`,
+                                                padding: `${Math.max(4, Math.round((el.padding ?? 10) * scaleFactor))}px`,
+                                                borderRadius: `${el.borderRadius ?? 14}px`,
                                                 border: (el.borderStyle ?? 'solid') === 'dashed'
                                                     ? `${el.borderWidth ?? 1.5}px dashed ${hexToRgba(el.borderColor || '#ff6b00', el.borderOpacity ?? 100)}`
                                                     : ((el.borderStyle ?? 'solid') === 'glow'
@@ -897,20 +1012,20 @@ function BannerEditorPageContent() {
                                                         backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.25'/%3E%3C/svg%3E")`
                                                     }} />
                                                 )}
-                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${el.couponValSize ?? 22}px`, fontWeight: el.fontWeight ?? 700, letterSpacing: '-0.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>
+                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${Math.max(10, Math.round((el.couponValSize ?? 18) * scaleFactor))}px`, fontWeight: el.fontWeight ?? 700, letterSpacing: '-0.03em', lineHeight: 1, whiteSpace: 'nowrap' }}>
                                                     {el.val || '20% OFF'}
                                                 </div>
-                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${el.couponMinSize ?? 11}px`, fontWeight: 500, opacity: 0.85, marginTop: '3px', whiteSpace: 'nowrap' }}>
+                                                <div style={{ fontFamily: el.fontFamily ? `${el.fontFamily}, sans-serif` : 'inherit', fontSize: `${Math.max(8, Math.round((el.couponMinSize ?? 10) * scaleFactor))}px`, fontWeight: 500, opacity: 0.85, marginTop: '2px', whiteSpace: 'nowrap' }}>
                                                     {el.min || 'Kits Presente'}
                                                 </div>
                                                 <div style={{
-                                                    fontSize: `${el.couponCodeSize ?? 10}px`,
+                                                    fontSize: `${Math.max(7, Math.round((el.couponCodeSize ?? 9) * scaleFactor))}px`,
                                                     fontWeight: 700,
                                                     fontFamily: 'monospace',
-                                                    padding: '3px 8px',
+                                                    padding: `${Math.max(2, Math.round(2.5 * scaleFactor))}px ${Math.max(4, Math.round(7 * scaleFactor))}px`,
                                                     backgroundColor: 'rgba(0, 0, 0, 0.08)',
                                                     borderRadius: '6px',
-                                                    marginTop: '8px',
+                                                    marginTop: '5px',
                                                     letterSpacing: '0.08em',
                                                     whiteSpace: 'nowrap',
                                                     border: '1px solid rgba(0, 0, 0, 0.1)'
@@ -945,10 +1060,10 @@ function BannerEditorPageContent() {
                                                 />
 
                                                 {/* 4 Corner Resize Handles */}
-                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'nw', e)} style={{ position: 'absolute', top: -5, left: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nwse-resize', zIndex: 100 }} />
-                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'ne', e)} style={{ position: 'absolute', top: -5, right: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nesw-resize', zIndex: 100 }} />
-                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'sw', e)} style={{ position: 'absolute', bottom: -5, left: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nesw-resize', zIndex: 100 }} />
-                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'se', e)} style={{ position: 'absolute', bottom: -5, right: -5, width: 10, height: 10, background: '#007af5', border: '1.5px solid #ffffff', borderRadius: '2px', cursor: 'nwse-resize', zIndex: 100 }} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'nw', e)} style={{ position: 'absolute', top: -5, left: -5, width: 10, height: 10, background: isScaleMode ? '#00d2ff' : '#007af5', border: '1.5px solid #ffffff', borderRadius: isScaleMode ? '50%' : '2px', cursor: 'nwse-resize', zIndex: 100 }} title={isScaleMode ? "Escalar Conteúdo (Modo Escala K)" : "Redimensionar"} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'ne', e)} style={{ position: 'absolute', top: -5, right: -5, width: 10, height: 10, background: isScaleMode ? '#00d2ff' : '#007af5', border: '1.5px solid #ffffff', borderRadius: isScaleMode ? '50%' : '2px', cursor: 'nesw-resize', zIndex: 100 }} title={isScaleMode ? "Escalar Conteúdo (Modo Escala K)" : "Redimensionar"} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'sw', e)} style={{ position: 'absolute', bottom: -5, left: -5, width: 10, height: 10, background: isScaleMode ? '#00d2ff' : '#007af5', border: '1.5px solid #ffffff', borderRadius: isScaleMode ? '50%' : '2px', cursor: 'nesw-resize', zIndex: 100 }} title={isScaleMode ? "Escalar Conteúdo (Modo Escala K)" : "Redimensionar"} />
+                                                <div data-resize-handle="true" onMouseDown={(e) => handleCornerResizeMouseDown(el.id, 'se', e)} style={{ position: 'absolute', bottom: -5, right: -5, width: 10, height: 10, background: isScaleMode ? '#00d2ff' : '#007af5', border: '1.5px solid #ffffff', borderRadius: isScaleMode ? '50%' : '2px', cursor: 'nwse-resize', zIndex: 100 }} title={isScaleMode ? "Escalar Conteúdo (Modo Escala K)" : "Redimensionar"} />
                                             </>
                                         )}
                                     </div>
@@ -964,8 +1079,8 @@ function BannerEditorPageContent() {
                                     right: 0,
                                     zIndex: 20,
                                     backgroundColor: hexToRgba(bgConfig.benefitsBar?.bgColor || '#111114', bgConfig.benefitsBar?.bgOpacity ?? 90),
-                                    backdropFilter: 'blur(8px)',
-                                    WebkitBackdropFilter: 'blur(8px)',
+                                    backdropFilter: (bgConfig.benefitsBar?.backdropBlur ?? 8) > 0 ? `blur(${bgConfig.benefitsBar?.backdropBlur ?? 8}px)` : 'none',
+                                    WebkitBackdropFilter: (bgConfig.benefitsBar?.backdropBlur ?? 8) > 0 ? `blur(${bgConfig.benefitsBar?.backdropBlur ?? 8}px)` : 'none',
                                     borderTop: '1px solid rgba(255, 255, 255, 0.08)',
                                     padding: '6px 12px',
                                     display: 'flex',
@@ -974,15 +1089,26 @@ function BannerEditorPageContent() {
                                     gap: '8px',
                                     fontFamily: bgConfig.benefitsBar?.fontFamily ? `${bgConfig.benefitsBar.fontFamily}, sans-serif` : 'Inter, sans-serif',
                                     color: bgConfig.benefitsBar?.textColor || '#ffffff',
-                                    fontSize: '11px',
-                                    fontWeight: 500,
-                                    boxSizing: 'border-box'
+                                    fontSize: `${Math.max(6, Math.round((bgConfig.benefitsBar?.fontSize ?? 8) * scaleFactor))}px`,
+                                    fontWeight: bgConfig.benefitsBar?.fontWeight || 500,
+                                    textTransform: (bgConfig.benefitsBar?.textTransform || 'none') as any,
+                                    boxSizing: 'border-box',
+                                    overflow: 'hidden'
                                 }}>
-                                    {(bgConfig.benefitsBar?.items || DEFAULT_BENEFITS_BAR_CONFIG.items)
+                                    {(bgConfig.benefitsBar?.grainIntensity ?? 0) > 0 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            inset: 0,
+                                            opacity: (bgConfig.benefitsBar?.grainIntensity ?? 0) / 100,
+                                            pointerEvents: 'none',
+                                            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.25'/%3E%3C/svg%3E")`
+                                        }} />
+                                    )}
+                                    {((bgConfig.benefitsBar?.items && bgConfig.benefitsBar.items.length > 0) ? bgConfig.benefitsBar.items : DEFAULT_BENEFITS_BAR_CONFIG.items)
                                         .filter(item => item.enabled)
                                         .map(item => (
                                             <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
-                                                <BenefitIcon name={item.icon} size={14} color={bgConfig.benefitsBar?.iconColor || '#ff6b00'} />
+                                                <BenefitIcon name={item.icon} size={Math.max(10, Math.round(14 * scaleFactor))} color={bgConfig.benefitsBar?.iconColor || '#ff6b00'} />
                                                 <span>{item.text}</span>
                                             </div>
                                         ))}
@@ -1012,6 +1138,8 @@ function BannerEditorPageContent() {
                             canRedo={future.length > 0}
                             activeBreakpoint={bgConfig.activeBreakpoint || 'desktop'}
                             onChangeBreakpoint={(bp) => setBgConfig(prev => ({ ...prev, activeBreakpoint: bp }))}
+                            isScaleMode={isScaleMode}
+                            onToggleScaleMode={() => setIsScaleMode(prev => !prev)}
                         />
                     </div>
 
@@ -1038,6 +1166,15 @@ function BannerEditorPageContent() {
                             <FigmaBenefitsTable
                                 config={bgConfig.benefitsBar}
                                 onChangeConfig={(newBenefitsConfig) => setBgConfig(prev => ({ ...prev, benefitsBar: newBenefitsConfig }))}
+                            />
+                        </div>
+                    )}
+
+                    {activeTab === 'agendamento' && (
+                        <div style={{ padding: '0 8px' }}>
+                            <FigmaScheduleTab
+                                slide={slide}
+                                onChangeSlide={(updated) => setSlide(prev => ({ ...prev, ...updated }))}
                             />
                         </div>
                     )}
@@ -1076,6 +1213,9 @@ function BannerEditorPageContent() {
                 />,
                 document.getElementById('app-footer-container')!
             ) : null}
+
+            {/* Toast Notifications */}
+            <ToastContainer toasts={toasts} onClose={(id) => setToasts(prev => prev.filter(t => t.id !== id))} />
         </AppLayout>
     );
 }

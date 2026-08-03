@@ -3,7 +3,11 @@
 import React from 'react';
 import { BenefitsBarConfig } from '@/lib/types/bannerEditor';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
-import { SidebarPillInput } from './FigmaSidebarInputs';
+import { SidebarPillInput, SidebarSliderInput } from './FigmaSidebarInputs';
+import { FigmaColorPickerRow, FigmaColorPickerSwatch } from './FigmaColorPickerRow';
+import { OpacityIcon, FontSizeIcon, WeightIcon, GrainIcon, BlurIcon } from './FigmaStyleIcons';
+
+import { DEFAULT_BENEFITS_BAR_CONFIG } from './FigmaBenefitsTable';
 
 const fontFamiliesOptions = [
     { label: 'Inter', value: 'Inter' },
@@ -24,31 +28,16 @@ const fontFamiliesOptions = [
 ];
 
 const sectionBoxStyle: React.CSSProperties = {
-    backgroundColor: 'var(--bg-secondary, rgba(255, 255, 255, 0.03))',
-    borderRadius: '10px',
-    padding: '10px 12px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px'
+    gap: '8px',
+    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+    paddingBottom: '12px'
 };
 
-const labelStyle: React.CSSProperties = {
-    fontSize: '11px',
-    fontWeight: 600,
-    color: 'var(--text-muted, #a1a1aa)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em'
-};
-
-const colorSwatchBoxStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'var(--bg-card, rgba(255, 255, 255, 0.03))',
-    padding: '4px 8px',
-    borderRadius: '8px',
-    height: '32px'
-};
+function StyleSectionTitle({ children }: { children: React.ReactNode }) {
+    return <div style={{ fontWeight: 400, color: '#ffffff', fontSize: '12px' }}>{children}</div>;
+}
 
 interface FigmaBenefitsStylePanelProps {
     config?: BenefitsBarConfig;
@@ -56,102 +45,137 @@ interface FigmaBenefitsStylePanelProps {
 }
 
 export function FigmaBenefitsStylePanel({ config, onChangeConfig }: FigmaBenefitsStylePanelProps) {
-    const currentConfig = config || {
-        enabled: true,
-        bgColor: '#111114',
-        bgOpacity: 90,
-        fontFamily: 'Inter',
-        textColor: '#ffffff',
-        iconColor: '#ff6b00',
-        items: []
+    const currentConfig: BenefitsBarConfig = {
+        ...DEFAULT_BENEFITS_BAR_CONFIG,
+        ...(config || {}),
+        items: (config?.items && config.items.length > 0) ? config.items : DEFAULT_BENEFITS_BAR_CONFIG.items
     };
 
     const updateConfig = (updated: Partial<BenefitsBarConfig>) => {
         onChangeConfig({ ...currentConfig, ...updated });
     };
 
+    const handleNumUpdate = (field: keyof BenefitsBarConfig, valStr: string) => {
+        let parsed = parseFloat(valStr);
+        if (isNaN(parsed)) parsed = 0;
+        updateConfig({ [field]: parsed });
+    };
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {/* Visibilidade */}
-            <div style={sectionBoxStyle}>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontWeight: 600, fontSize: '12px', color: 'var(--text-primary, #ffffff)' }}>
-                    Exibir Barra de Benefícios
-                    <input
-                        type="checkbox"
-                        checked={currentConfig.enabled}
-                        onChange={(e) => updateConfig({ enabled: e.target.checked })}
-                        style={{ width: '16px', height: '16px', accentColor: 'var(--accent-blue, #007af5)', cursor: 'pointer' }}
-                    />
-                </label>
-            </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
-            {/* Aparência */}
+            {/* 2. Fundo, Blur & Efeitos */}
             <div style={sectionBoxStyle}>
-                <span style={labelStyle}>Aparência</span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted, #a1a1aa)' }}>Cor do Fundo</span>
-                        <div style={colorSwatchBoxStyle}>
-                            <input
-                                type="color"
-                                value={currentConfig.bgColor || '#111114'}
-                                onChange={(e) => updateConfig({ bgColor: e.target.value })}
-                                style={{ width: '32px', height: '24px', border: 'none', borderRadius: '4px', cursor: 'pointer', backgroundColor: 'transparent' }}
-                            />
-                            <span style={{ fontSize: '11px', textTransform: 'uppercase', fontFamily: 'monospace', color: 'var(--text-primary, #ffffff)' }}>{currentConfig.bgColor}</span>
-                        </div>
+                <StyleSectionTitle>Fundo, Blur & Efeitos</StyleSectionTitle>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
+                        <SidebarPillInput
+                            label={<OpacityIcon />}
+                            title="Opacidade do Fundo"
+                            value={currentConfig.bgOpacity ?? 90}
+                            unit="%"
+                            max={100}
+                            onChange={(v) => handleNumUpdate('bgOpacity', v)}
+                        />
+                        <SidebarPillInput
+                            label={<GrainIcon />}
+                            title="Intensidade de Grain / Ruído"
+                            value={currentConfig.grainIntensity ?? 0}
+                            unit="%"
+                            max={100}
+                            onChange={(v) => handleNumUpdate('grainIntensity', v)}
+                        />
                     </div>
-
-                    <SidebarPillInput
-                        label="Opacidade"
-                        value={String(currentConfig.bgOpacity ?? 90)}
-                        unit="%"
-                        onChange={(v) => updateConfig({ bgOpacity: Math.min(100, Math.max(0, parseInt(v) || 0)) })}
+                    <FigmaColorPickerSwatch
+                        color={currentConfig.bgColor || '#111114'}
+                        opacity={currentConfig.bgOpacity ?? 90}
+                        onChangeColor={(hex) => updateConfig({ bgColor: hex })}
+                        onChangeOpacity={(op) => updateConfig({ bgOpacity: op })}
                     />
                 </div>
-            </div>
 
-            {/* Tipografia */}
-            <div style={sectionBoxStyle}>
-                <span style={labelStyle}>Tipografia</span>
-                <CustomDropdown
-                    label="Fonte"
-                    options={fontFamiliesOptions}
-                    value={currentConfig.fontFamily || 'Inter'}
-                    onChange={(val) => updateConfig({ fontFamily: val })}
+                <SidebarSliderInput
+                    label={<BlurIcon />}
+                    title="Intensidade de Blur / Desfoque"
+                    value={currentConfig.backdropBlur ?? 8}
+                    min={0}
+                    max={40}
+                    unit="px"
+                    onChange={(val) => updateConfig({ backdropBlur: val })}
                 />
             </div>
 
-            {/* Cores */}
+            {/* 3. Fonte & Texto */}
             <div style={sectionBoxStyle}>
-                <span style={labelStyle}>Cores dos Elementos</span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted, #a1a1aa)' }}>Texto</span>
-                        <div style={colorSwatchBoxStyle}>
-                            <input
-                                type="color"
-                                value={currentConfig.textColor || '#ffffff'}
-                                onChange={(e) => updateConfig({ textColor: e.target.value })}
-                                style={{ width: '32px', height: '24px', border: 'none', borderRadius: '4px', cursor: 'pointer', backgroundColor: 'transparent' }}
-                            />
-                            <span style={{ fontSize: '11px', textTransform: 'uppercase', fontFamily: 'monospace', color: 'var(--text-primary, #ffffff)' }}>{currentConfig.textColor}</span>
-                        </div>
+                <StyleSectionTitle>Fonte & Texto</StyleSectionTitle>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ flex: 1 }}>
+                        <CustomDropdown
+                            compact
+                            options={fontFamiliesOptions}
+                            value={currentConfig.fontFamily || 'Inter'}
+                            onChange={(val) => updateConfig({ fontFamily: val })}
+                            placeholder="Selecione a Fonte"
+                        />
                     </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted, #a1a1aa)' }}>Ícones</span>
-                        <div style={colorSwatchBoxStyle}>
-                            <input
-                                type="color"
-                                value={currentConfig.iconColor || '#ff6b00'}
-                                onChange={(e) => updateConfig({ iconColor: e.target.value })}
-                                style={{ width: '32px', height: '24px', border: 'none', borderRadius: '4px', cursor: 'pointer', backgroundColor: 'transparent' }}
-                            />
-                            <span style={{ fontSize: '11px', textTransform: 'uppercase', fontFamily: 'monospace', color: 'var(--text-primary, #ffffff)' }}>{currentConfig.iconColor}</span>
-                        </div>
-                    </div>
+                    <FigmaColorPickerSwatch
+                        color={currentConfig.textColor || '#ffffff'}
+                        onChangeColor={(hex) => updateConfig({ textColor: hex })}
+                    />
                 </div>
+
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <SidebarPillInput
+                        label={<FontSizeIcon />}
+                        title="Tamanho da Fonte (px)"
+                        value={currentConfig.fontSize ?? 8}
+                        unit="px"
+                        onChange={(v) => handleNumUpdate('fontSize', v)}
+                    />
+                    <SidebarPillInput
+                        label={<WeightIcon />}
+                        title="Peso da Fonte"
+                        value={currentConfig.fontWeight ?? 500}
+                        step={100}
+                        min={100}
+                        max={900}
+                        onChange={(v) => {
+                            let parsed = parseFloat(v);
+                            if (isNaN(parsed)) parsed = 500;
+                            const rounded = Math.min(900, Math.max(100, Math.round(parsed / 100) * 100));
+                            updateConfig({ fontWeight: rounded });
+                        }}
+                    />
+                    <button
+                        type="button"
+                        title="Alternar Maiúsculas / Minúsculas"
+                        onClick={() => updateConfig({ textTransform: currentConfig.textTransform === 'uppercase' ? 'none' : 'uppercase' })}
+                        style={{
+                            width: '36px',
+                            height: '30px',
+                            fontSize: '11px',
+                            fontWeight: currentConfig.textTransform === 'uppercase' ? 600 : 400,
+                            backgroundColor: currentConfig.textTransform === 'uppercase' ? '#007af5' : '#27272a',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            flexShrink: 0
+                        }}
+                    >
+                        AA
+                    </button>
+                </div>
+            </div>
+
+            {/* 4. Ícones & Destaques */}
+            <div style={sectionBoxStyle}>
+                <StyleSectionTitle>Ícones & Destaques</StyleSectionTitle>
+                <FigmaColorPickerRow
+                    label="Cor dos Ícones"
+                    color={currentConfig.iconColor || '#ff6b00'}
+                    onChangeColor={(hex) => updateConfig({ iconColor: hex })}
+                />
             </div>
         </div>
     );

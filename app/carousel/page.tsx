@@ -8,8 +8,9 @@ import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
-import { Plus, Trash2, Calendar, Check, X, Sparkles, Heart, Zap, ShoppingBag, Eye, Image as ImageIcon } from 'lucide-react';
+import { Plus, Trash2, Calendar, Check, X, Sparkles, Heart, Zap, ShoppingBag, Eye, Edit2, Image as ImageIcon } from 'lucide-react';
 import { BannerCardPreview } from '@/components/carousel/BannerCardPreview';
+import { BannerElement, BannerConfig } from '@/lib/types/bannerEditor';
 
 interface HeroSlide {
     id?: number;
@@ -25,6 +26,8 @@ interface HeroSlide {
     end_date?: string;
     is_active: boolean;
     display_order: number;
+    elements?: BannerElement[];
+    config?: BannerConfig;
 }
 
 export default function CarouselManagementPage() {
@@ -155,95 +158,115 @@ export default function CarouselManagementPage() {
                 {loading ? (
                     <div style={{ padding: '2rem', textAlign: 'center' }}>Carregando banners...</div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem' }}>
                         {slides.map((slide) => {
                             const now = new Date();
                             const isScheduled = (slide.start_date && new Date(slide.start_date) > now) || (slide.end_date && new Date(slide.end_date) < now);
 
                             return (
                                 <div key={slide.id} style={{
-                                    backgroundColor: 'var(--card-bg)',
-                                    border: '1px solid var(--border)',
-                                    borderRadius: '12px',
+                                    backgroundColor: '#18181b',
+                                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                                    borderRadius: '10px',
                                     display: 'flex',
                                     flexDirection: 'column',
                                     justifyContent: 'space-between',
-                                    overflow: 'hidden'
+                                    overflow: 'hidden',
+                                    boxSizing: 'border-box',
+                                    transition: 'transform 0.15s ease, border-color 0.15s ease'
                                 }}>
-                                    {/* Top Banner Image / Visual Preview */}
+                                    {/* Top Banner Image / Visual Preview (16 / 3.5 aspect ratio) */}
                                     <BannerCardPreview
-                                        theme={slide.theme}
-                                        title={slide.title}
-                                        subtitle={slide.subtitle}
-                                        description={slide.description}
-                                        iconName={slide.icon_name}
-                                        imageUrl={slide.image_url}
-                                        coupons={slide.coupons}
-                                    />
+                                         theme={slide.theme}
+                                         title={slide.title}
+                                         subtitle={slide.subtitle}
+                                         description={slide.description}
+                                         iconName={slide.icon_name}
+                                         imageUrl={slide.image_url}
+                                         coupons={slide.coupons}
+                                         elements={slide.elements}
+                                         config={slide.config}
+                                     />
 
-                                    <div style={{ padding: '1.25rem' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                                            <span style={{
-                                                fontSize: '0.75rem',
-                                                padding: '0.2rem 0.5rem',
-                                                borderRadius: '4px',
-                                                backgroundColor: 'rgba(255,107,0,0.1)',
-                                                color: '#ff6b00',
-                                                fontWeight: 700,
-                                                textTransform: 'uppercase'
-                                            }}>
-                                                {slide.theme}
-                                            </span>
-                                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                    <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, justifyContent: 'space-between' }}>
+                                        <div>
+                                            {/* Title & Status Row */}
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '4px' }}>
+                                                <span style={{
+                                                    fontSize: '13px',
+                                                    fontWeight: 600,
+                                                    color: '#ffffff',
+                                                    overflow: 'hidden',
+                                                    textOverflow: 'ellipsis',
+                                                    whiteSpace: 'nowrap'
+                                                }}>
+                                                    {slide.title || 'Sem título'}
+                                                </span>
                                                 <button
+                                                    type="button"
                                                     onClick={() => slide.id && toggleActive(slide.id, slide.is_active)}
                                                     style={{
-                                                        backgroundColor: slide.is_active ? '#22c55e' : '#6b7280',
-                                                        color: '#fff',
+                                                        backgroundColor: slide.is_active ? '#22c55e' : '#3f3f46',
+                                                        color: '#ffffff',
                                                         border: 'none',
-                                                        borderRadius: '20px',
-                                                        padding: '0.25rem 0.6rem',
-                                                        fontSize: '0.75rem',
+                                                        borderRadius: '12px',
+                                                        padding: '3px 10px',
+                                                        fontSize: '10.5px',
                                                         fontWeight: 600,
-                                                        cursor: 'pointer'
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap',
+                                                        flexShrink: 0
                                                     }}
                                                 >
                                                     {slide.is_active ? 'Ativo' : 'Inativo'}
                                                 </button>
+                                            </div>
+
+                                            {/* Subtitle / Description */}
+                                            {slide.subtitle && (
+                                                <div style={{ fontSize: '11px', color: '#a1a1aa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                    {slide.subtitle}
+                                                </div>
+                                            )}
+
+                                            {/* Scheduled Badge / Dates */}
+                                            {isScheduled ? (
+                                                <div style={{ fontSize: '10px', color: '#ca8a04', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                    <Calendar size={11} /> Agendado fora do horário
+                                                </div>
+                                            ) : (slide.start_date || slide.end_date) ? (
+                                                <div style={{ fontSize: '10px', color: '#a1a1aa', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                    <Calendar size={11} color="#ff6b00" />
+                                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        {slide.start_date ? new Date(slide.start_date).toLocaleDateString('pt-BR') : 'Início'} — {slide.end_date ? new Date(slide.end_date).toLocaleDateString('pt-BR') : 'Sem fim'}
+                                                    </span>
+                                                </div>
+                                            ) : null}
+                                        </div>
+
+                                        {/* Action Footer Row */}
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.4)' }}>
+                                                Ordem #{slide.display_order ?? 1}
+                                            </span>
+                                            <div style={{ display: 'flex', gap: '6px' }}>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => router.push(`/carousel/editor?id=${slide.id}`)}
+                                                    style={{ height: '28px', padding: '0 10px', fontSize: '11.5px', gap: '5px' }}
+                                                >
+                                                    <Edit2 size={12} /> Editar
+                                                </Button>
                                                 <Button
                                                     variant="destructive"
                                                     size="sm"
                                                     onClick={() => slide.id && handleDelete(slide.id)}
+                                                    style={{ height: '28px', width: '28px', padding: 0 }}
                                                 >
-                                                    <Trash2 size={16} />
+                                                    <Trash2 size={12} />
                                                 </Button>
                                             </div>
-                                        </div>
-
-                                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                                            {slide.description}
-                                        </p>
-
-                                        {isScheduled && (
-                                            <div style={{ fontSize: '0.75rem', backgroundColor: 'rgba(234,179,8,0.15)', color: '#ca8a04', padding: '0.5rem', borderRadius: '6px', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                                <Calendar size={14} /> Agendado fora do horário atual
-                                            </div>
-                                        )}
-
-                                        {slide.start_date || slide.end_date ? (
-                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-                                                📅 {slide.start_date ? new Date(slide.start_date).toLocaleDateString('pt-BR') : 'Início imediato'} até {slide.end_date ? new Date(slide.end_date).toLocaleDateString('pt-BR') : 'Indefinido'}
-                                            </div>
-                                        ) : null}
-
-                                        <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => router.push(`/carousel/editor?id=${slide.id}`)}
-                                            >
-                                                Editar Banner
-                                            </Button>
                                         </div>
                                     </div>
                                 </div>

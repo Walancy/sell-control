@@ -69,6 +69,15 @@ export interface BannerConfig {
     imageSaturation?: number; // 0-200%, default 100
     imageGrayscale?: number; // 0-100%, default 0
     overlayColor?: string; // hex, default #000000
+    type?: 'color' | 'gradient' | 'image' | 'pattern';
+    color?: string;
+    gradient?: string;
+    imageUrl?: string;
+    patternType?: 'dots' | 'lines' | 'checker' | 'geometric' | 'waves' | 'hexagon' | 'noise' | 'grid';
+    patternColor?: string;
+    patternSize?: number;
+    patternOpacity?: number;
+    activeBreakpoint?: 'desktop' | 'tablet' | 'mobile';
     showBenefitsBar?: boolean;
     benefit1?: string;
     benefit2?: string;
@@ -91,6 +100,13 @@ export interface BenefitsBarConfig {
     textColor: string;
     iconColor: string;
     items: BenefitItem[];
+    fontSize?: number;
+    fontWeight?: number;
+    textTransform?: 'none' | 'uppercase';
+    backdropBlur?: number;
+    grainIntensity?: number;
+    borderTopColor?: string;
+    borderTopWidth?: number;
 }
 
 export interface HeroSlideData {
@@ -109,6 +125,8 @@ export interface HeroSlideData {
     display_order: number;
     elements?: BannerElement[];
     config?: BannerConfig;
+    created_at?: string;
+    updated_at?: string;
 }
 
 // Single source of truth for the banner's aspect ratio at each breakpoint.

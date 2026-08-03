@@ -10,6 +10,7 @@ interface FigmaColorPickerPopoverProps {
     onChangeOpacity: (opacity: number) => void;
     onClose?: () => void;
     align?: 'left' | 'right';
+    style?: React.CSSProperties;
 }
 
 // Math helpers for Color conversions & WCAG Contrast
@@ -79,7 +80,8 @@ export function FigmaColorPickerPopover({
     onChangeColor,
     onChangeOpacity,
     onClose,
-    align = 'right'
+    align = 'right',
+    style
 }: FigmaColorPickerPopoverProps) {
     const initialRgb = hexToRgb(color);
     const initialHsv = rgbToHsv(initialRgb.r, initialRgb.g, initialRgb.b);
@@ -225,10 +227,10 @@ export function FigmaColorPickerPopover({
         <div
             ref={popoverRef}
             style={{
-                position: 'absolute',
-                top: '36px',
-                right: align === 'right' ? '0' : 'auto',
-                left: align === 'left' ? '0' : 'auto',
+                position: style?.position || 'absolute',
+                top: style?.top !== undefined ? style.top : '36px',
+                right: style?.right !== undefined ? style.right : (align === 'right' ? '0' : 'auto'),
+                left: style?.left !== undefined ? style.left : (align === 'left' ? '0' : 'auto'),
                 zIndex: 9999,
                 width: '210px',
                 backgroundColor: '#2c2c2c',
@@ -239,7 +241,8 @@ export function FigmaColorPickerPopover({
                 flexDirection: 'column',
                 gap: '8px',
                 userSelect: 'none',
-                fontFamily: 'Inter, system-ui, sans-serif'
+                fontFamily: 'Inter, system-ui, sans-serif',
+                ...style
             }}
         >
             {/* Header: Contrast Info & WCAG Badge */}

@@ -25,6 +25,7 @@ import {
 import { HeroSlideData, BannerElement, BenefitsBarConfig } from '@/lib/types/bannerEditor';
 import { SidebarPillInput } from './FigmaSidebarInputs';
 import { FigmaCouponStylePanel } from './FigmaCouponStylePanel';
+import { FigmaTextStylePanel } from './FigmaTextStylePanel';
 import { FigmaBenefitsStylePanel } from './FigmaBenefitsStylePanel';
 import { TabId } from './FigmaTabHeader';
 
@@ -233,9 +234,14 @@ export function FigmaSidebarPanel({
                 </div>
             </div>
 
-            {/* SELEÇÃO DO TIPO CUPOM — PAINEL DE ESTILIZAÇÃO DEDICADO */}
+            {/* SELEÇÃO DO TIPO CUPOM OU TEXTO — PAINÉIS DE ESTILIZAÇÃO DEDICADOS */}
             {selectedElement && selectedElement.type === 'coupon' && onUpdateElement ? (
                 <FigmaCouponStylePanel
+                    selectedElement={selectedElement}
+                    onUpdateElement={onUpdateElement}
+                />
+            ) : selectedElement && (selectedElement.type === 'text' || selectedElement.text !== undefined) && onUpdateElement ? (
+                <FigmaTextStylePanel
                     selectedElement={selectedElement}
                     onUpdateElement={onUpdateElement}
                 />

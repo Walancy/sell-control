@@ -7,7 +7,7 @@ import { ChevronDown, Check, Search } from 'lucide-react';
 export interface Option {
     label: string;
     value: string;
-    icon?: string;
+    icon?: string | React.ReactNode;
 }
 
 export interface CustomDropdownProps {
@@ -22,9 +22,13 @@ export interface CustomDropdownProps {
     multiple?: boolean;
     error?: boolean;
     usePortal?: boolean;
+    grid?: boolean;
+    gridColumns?: number;
+    dropdownWidth?: string;
+    compact?: boolean;
 }
 
-export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false, usePortal = false }: CustomDropdownProps) {
+export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false, usePortal = false, grid = false, gridColumns = 4, dropdownWidth, compact = false }: CustomDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });
@@ -147,8 +151,8 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 top: usePortal ? `${menuPosition.top}px` : 'calc(100% + 4px)',
                 left: usePortal ? `${menuPosition.left}px` : 0,
                 right: usePortal ? undefined : 0,
-                width: usePortal ? `${menuPosition.width}px` : '100%',
-                maxHeight: '190px',
+                width: dropdownWidth || (grid ? '196px' : (usePortal ? `${menuPosition.width}px` : '100%')),
+                maxHeight: grid ? '210px' : '190px',
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden',
@@ -193,11 +197,54 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
             <div style={{
                 overflowY: 'auto',
                 flex: 1,
-                paddingTop: searchable ? '4px' : '0'
+                paddingTop: searchable ? '4px' : '0',
+                display: grid ? 'grid' : 'block',
+                gridTemplateColumns: grid ? `repeat(${gridColumns}, 1fr)` : undefined,
+                gap: grid ? '6px' : undefined,
+                padding: grid ? '4px' : undefined
             }}>
                 {filteredOptions.length > 0 ? (
                     filteredOptions.map((option) => {
                         const selected = isSelected(option.value);
+                        if (grid) {
+                            return (
+                                <div
+                                    key={option.value}
+                                    title={option.label || option.value}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleOptionClick(option.value);
+                                    }}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        height: '36px',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer',
+                                        backgroundColor: selected ? '#007af5' : 'rgba(255, 255, 255, 0.05)',
+                                        color: selected ? '#ffffff' : '#d4d4d8',
+                                        border: selected ? '1px solid #007af5' : '1px solid rgba(255, 255, 255, 0.08)',
+                                        transition: 'all 0.15s ease'
+                                    }}
+                                >
+                                    {option.icon ? (
+                                        typeof option.icon === 'string' ? (
+                                            <img src={option.icon} alt="" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                                        ) : (
+                                            option.icon
+                                        )
+                                    ) : (
+                                        <span style={{ fontSize: '12px' }}>{option.label}</span>
+                                    )}
+                                </div>
+                            );
+                        }
                         return (
                             <div
                                 key={option.value}
@@ -217,7 +264,7 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                                     backgroundColor: selected ? '#007af5' : 'transparent'
                                 }}
                             >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: option.label ? 'flex-start' : 'center', gap: option.label ? '8px' : '0px', flex: 1, minWidth: 0 }}>
                                     {multiple && (
                                         <div style={{
                                             width: '16px',
@@ -236,20 +283,28 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                                         </div>
                                     )}
                                     {option.icon && (
-                                        <img
-                                            src={option.icon}
-                                            alt=""
-                                            style={{
-                                                width: '22px',
-                                                height: '22px',
-                                                objectFit: 'contain',
-                                                flexShrink: 0
-                                            }}
-                                        />
+                                         typeof option.icon === 'string' ? (
+                                             <img
+                                                 src={option.icon}
+                                                 alt=""
+                                                 style={{
+                                                     width: '22px',
+                                                     height: '22px',
+                                                     objectFit: 'contain',
+                                                     flexShrink: 0
+                                                 }}
+                                             />
+                                         ) : (
+                                             <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                 {option.icon}
+                                             </span>
+                                         )
+                                     )}
+                                    {option.label && (
+                                        <span style={{ fontFamily: option.value ? `${option.value}, sans-serif` : 'inherit', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                            {option.label}
+                                        </span>
                                     )}
-                                    <span style={{ fontFamily: option.value ? `${option.value}, sans-serif` : 'inherit', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                                        {option.label}
-                                    </span>
                                 </div>
                                 {!multiple && selected && <Check size={14} className="check-icon" style={{ flexShrink: 0 }} />}
                             </div>
@@ -273,24 +328,40 @@ export function CustomDropdown({ label, options, value, onChange, placeholder, c
                 ref={triggerRef}
                 className={`custom-dropdown-trigger ${isOpen ? 'open' : ''}`}
                 onClick={toggleOpen}
-                style={error ? { border: '1px solid #ef4444', boxShadow: '0 0 0 1px #ef4444' } : undefined}
+                style={compact ? {
+                    height: '30px',
+                    minHeight: '30px',
+                    backgroundColor: '#27272a',
+                    borderRadius: '6px',
+                    padding: '0 8px',
+                    fontSize: '11px',
+                    color: '#ffffff',
+                    border: error ? '1px solid #ef4444' : 'none',
+                    boxShadow: error ? '0 0 0 1px #ef4444' : 'none'
+                } : (error ? { border: '1px solid #ef4444', boxShadow: '0 0 0 1px #ef4444' } : undefined)}
             >
-                <span className="selected-value" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span className="selected-value" style={{ display: 'flex', alignItems: 'center', justifyContent: selectedOption?.label ? 'flex-start' : 'center', gap: selectedOption?.label ? '8px' : '0px', width: selectedOption?.label ? 'auto' : '100%' }}>
                     {selectedOption?.icon && (
-                        <img
-                            src={selectedOption.icon}
-                            alt=""
-                            style={{
-                                width: '22px',
-                                height: '22px',
-                                objectFit: 'contain',
-                                flexShrink: 0
-                            }}
-                        />
+                        typeof selectedOption.icon === 'string' ? (
+                            <img
+                                src={selectedOption.icon}
+                                alt=""
+                                style={{
+                                    width: '22px',
+                                    height: '22px',
+                                    objectFit: 'contain',
+                                    flexShrink: 0
+                                }}
+                            />
+                        ) : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                {selectedOption.icon}
+                            </span>
+                        )
                     )}
                     {getDisplayLabel()}
                 </span>
-                <ChevronDown size={16} className={`chevron ${isOpen ? 'rotate' : ''}`} />
+                <ChevronDown size={compact ? 13 : 16} className={`chevron ${isOpen ? 'rotate' : ''}`} />
             </div>
 
             {isOpen && (usePortal ? createPortal(dropdownMenu, document.body) : dropdownMenu)}
