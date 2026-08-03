@@ -34,7 +34,7 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
             inset: 0,
             zIndex: 1000,
             backgroundColor: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -43,30 +43,29 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
             <div style={{
                 backgroundColor: 'var(--card-bg)',
                 border: '1px solid var(--border)',
-                borderRadius: '20px',
+                borderRadius: '16px',
                 width: '100%',
                 maxWidth: '920px',
                 maxHeight: '90vh',
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 380px) 1fr',
                 overflow: 'hidden',
-                position: 'relative',
-                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+                position: 'relative'
             }}>
                 {/* Close Button */}
                 <button
+                    type="button"
                     onClick={onClose}
                     style={{
                         position: 'absolute',
-                        top: '16px',
-                        right: '16px',
+                        top: '14px',
+                        right: '14px',
                         zIndex: 20,
                         backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                        backdropFilter: 'blur(8px)',
                         border: 'none',
                         borderRadius: '50%',
-                        width: '34px',
-                        height: '34px',
+                        width: '32px',
+                        height: '32px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -74,10 +73,10 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                         cursor: 'pointer'
                     }}
                 >
-                    <X size={18} />
+                    <X size={16} />
                 </button>
 
-                {/* Left Side: ONLY THE IMAGE (Click to Edit) */}
+                {/* Left Side: Image */}
                 <div style={{ position: 'relative', width: '100%', height: '100%', borderRight: '1px solid var(--border)' }}>
                     <RecommendationModalImage
                         editingItem={editingItem}
@@ -85,10 +84,9 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                     />
                 </div>
 
-                {/* Right Side: Editable Form Fields */}
-                <form onSubmit={onSave} style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                {/* Right Side: Form */}
+                <form onSubmit={onSave} style={{ padding: '1.25rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
-                        {/* Title & Status Switcher Row */}
                         <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
                             <div style={{ flex: 1 }}>
                                 <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>
@@ -101,20 +99,19 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                                     placeholder="ex: Loiro recém descolorido"
                                     style={{
                                         width: '100%',
-                                        fontSize: '1.25rem',
-                                        fontWeight: 700,
+                                        fontSize: '1.15rem',
+                                        fontWeight: 600,
                                         color: 'var(--text-primary)',
                                         backgroundColor: 'transparent',
                                         border: 'none',
                                         borderBottom: '1px solid var(--border)',
-                                        padding: '4px 0 8px 0',
+                                        padding: '4px 0 6px 0',
                                         outline: 'none'
                                     }}
                                     required
                                 />
                             </div>
 
-                            {/* Status Switcher Button */}
                             <button
                                 type="button"
                                 onClick={() => setEditingItem(prev => ({ ...prev, is_active: !prev.is_active }))}
@@ -123,12 +120,12 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                                     alignItems: 'center',
                                     gap: '6px',
                                     padding: '6px 12px',
-                                    borderRadius: '20px',
+                                    borderRadius: '16px',
                                     border: 'none',
                                     fontSize: '11.5px',
                                     fontWeight: 600,
                                     backgroundColor: editingItem.is_active ? 'rgba(34, 197, 94, 0.15)' : 'rgba(107, 114, 128, 0.15)',
-                                    color: editingItem.is_active ? '#22c55e' : '#6b7280',
+                                    color: editingItem.is_active ? '#22c55e' : 'var(--text-muted)',
                                     cursor: 'pointer',
                                     marginTop: '16px',
                                     whiteSpace: 'nowrap'
@@ -139,7 +136,6 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                             </button>
                         </div>
 
-                        {/* Description Textarea */}
                         <div style={{ marginBottom: '1rem' }}>
                             <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '4px' }}>
                                 Descrição Resumida
@@ -163,13 +159,11 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                             />
                         </div>
 
-                        {/* Procedures Editor Component */}
                         <RecommendationModalProcedures
                             editingItem={editingItem}
                             setEditingItem={setEditingItem}
                         />
 
-                        {/* Products Editor Component */}
                         <RecommendationModalProducts
                             editingItem={editingItem}
                             setEditingItem={setEditingItem}
@@ -177,13 +171,13 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                         />
                     </div>
 
-                    {/* Bottom Save / Cancel Bar */}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border)' }}>
                         <button
                             type="button"
                             onClick={onClose}
                             style={{
-                                padding: '8px 16px',
+                                height: '42px',
+                                padding: '0 16px',
                                 borderRadius: '10px',
                                 border: '1px solid var(--border)',
                                 backgroundColor: 'transparent',
@@ -199,7 +193,8 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                             type="submit"
                             disabled={saving}
                             style={{
-                                padding: '8px 20px',
+                                height: '42px',
+                                padding: '0 20px',
                                 borderRadius: '10px',
                                 border: 'none',
                                 backgroundColor: '#f97316',
@@ -209,8 +204,7 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                                 cursor: saving ? 'not-allowed' : 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: '6px',
-                                boxShadow: '0 4px 12px rgba(249, 115, 22, 0.3)'
+                                gap: '6px'
                             }}
                         >
                             <Save size={16} /> {saving ? 'Salvando...' : 'Salvar Alterações'}

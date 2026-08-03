@@ -3,20 +3,27 @@
 import React from 'react';
 import { Sparkles, Edit3, Trash2 } from 'lucide-react';
 import { Recommendation } from './types';
+import { RecTranslation } from '@/lib/i18n/recommendationsTranslations';
 
 interface RecommendationCardProps {
     item: Recommendation;
     onEdit: (item: Recommendation) => void;
     onDelete: (id: number) => void;
     onToggleActive: (id: number, currentStatus: boolean) => void;
+    t?: RecTranslation;
 }
 
 export const RecommendationCard: React.FC<RecommendationCardProps> = ({
     item,
     onEdit,
     onDelete,
-    onToggleActive
+    onToggleActive,
+    t
 }) => {
+    const activeText = t?.cardActive || 'Ativo';
+    const inactiveText = t?.cardInactive || 'Inativo';
+    const editDetailsText = t?.cardEditDetails || 'Editar Detalhes';
+
     return (
         <div
             onClick={() => onEdit(item)}
@@ -29,17 +36,15 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
             }}
             className="group"
         >
-            {/* Image Container with Rounded Corners & Sparkle Badge */}
             <div style={{
                 position: 'relative',
                 width: '100%',
                 aspectRatio: '1 / 1',
-                borderRadius: '20px',
+                borderRadius: '16px',
                 overflow: 'hidden',
-                marginBottom: '1rem',
+                marginBottom: '0.85rem',
                 backgroundColor: 'var(--card-bg)',
-                border: '1px solid var(--border)',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.06)'
+                border: '1px solid var(--border)'
             }}>
                 <img
                     src={item.image || 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=500&h=500&fit=crop'}
@@ -48,7 +53,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                         width: '100%',
                         height: '100%',
                         objectFit: 'cover',
-                        transition: 'transform 0.5s ease'
+                        transition: 'transform 0.4s ease'
                     }}
                     className="group-hover:scale-105"
                     onError={(e) => {
@@ -56,7 +61,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                     }}
                 />
 
-                {/* Status Badge (Top-Right) */}
+                {/* Status Badge */}
                 <button
                     type="button"
                     onClick={(e) => {
@@ -65,10 +70,9 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                     }}
                     style={{
                         position: 'absolute',
-                        top: '12px',
-                        right: '12px',
+                        top: '10px',
+                        right: '10px',
                         backgroundColor: item.is_active ? 'rgba(34, 197, 94, 0.9)' : 'rgba(107, 114, 128, 0.9)',
-                        backdropFilter: 'blur(8px)',
                         color: '#ffffff',
                         border: 'none',
                         borderRadius: '20px',
@@ -79,10 +83,10 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                         zIndex: 2
                     }}
                 >
-                    {item.is_active ? 'Ativo' : 'Inativo'}
+                    {item.is_active ? activeText : inactiveText}
                 </button>
 
-                {/* Delete Button (Top-Left) */}
+                {/* Delete Button */}
                 <button
                     type="button"
                     onClick={(e) => {
@@ -91,10 +95,9 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                     }}
                     style={{
                         position: 'absolute',
-                        top: '12px',
-                        left: '12px',
-                        backgroundColor: 'rgba(239, 68, 68, 0.85)',
-                        backdropFilter: 'blur(8px)',
+                        top: '10px',
+                        left: '10px',
+                        backgroundColor: 'rgba(239, 68, 68, 0.9)',
                         color: '#ffffff',
                         border: 'none',
                         borderRadius: '50%',
@@ -114,65 +117,63 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                     <Trash2 size={14} />
                 </button>
 
-                {/* Sparkle Badge (Bottom-Right corner) */}
+                {/* Sparkle Badge */}
                 <div style={{
                     position: 'absolute',
-                    bottom: '12px',
-                    right: '12px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-                    backdropFilter: 'blur(12px)',
+                    bottom: '10px',
+                    right: '10px',
+                    backgroundColor: 'rgba(0, 0, 0, 0.35)',
                     borderRadius: '50%',
-                    width: '32px',
-                    height: '32px',
+                    width: '30px',
+                    height: '30px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#ffffff',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+                    color: '#ffffff'
                 }}>
-                    <Sparkles size={16} fill="rgba(255, 255, 255, 0.8)" color="transparent" />
+                    <Sparkles size={15} color="#ffffff" />
                 </div>
 
-                {/* Hover Overlay "Editar Detalhes" */}
+                {/* Hover Overlay */}
                 <div style={{
                     position: 'absolute',
                     inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+                    backgroundColor: 'rgba(0, 0, 0, 0.4)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     opacity: 0,
-                    transition: 'opacity 0.25s ease'
+                    transition: 'opacity 0.2s ease'
                 }} className="group-hover:opacity-100">
                     <span style={{
-                        backgroundColor: '#ffffff',
-                        color: '#000000',
-                        padding: '8px 16px',
-                        borderRadius: '20px',
+                        backgroundColor: 'var(--card-bg)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border)',
+                        padding: '6px 14px',
+                        borderRadius: '16px',
                         fontSize: '12px',
                         fontWeight: 600,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                        gap: '6px'
                     }}>
-                        <Edit3 size={14} color="#f97316" /> Editar Detalhes
+                        <Edit3 size={14} color="#f97316" /> {editDetailsText}
                     </span>
                 </div>
             </div>
 
-            {/* Title & Description Centered Below Image */}
+            {/* Title & Description */}
             <h3 style={{
-                fontSize: '1.15rem',
-                fontWeight: 700,
+                fontSize: '1.05rem',
+                fontWeight: 600,
                 color: 'var(--text-primary)',
                 marginBottom: '4px',
-                lineHeight: 1.2
+                lineHeight: 1.3
             }}>
                 {item.title}
             </h3>
             <p style={{
-                fontSize: '0.825rem',
+                fontSize: '0.8rem',
                 color: 'var(--text-secondary)',
                 maxWidth: '280px',
                 lineHeight: 1.35,

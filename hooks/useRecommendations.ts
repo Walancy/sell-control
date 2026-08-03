@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useState, useEffect, useCallback } from 'react';
 import { Recommendation, CatalogProduct } from '@/components/recommendations/types';
+import { recommendationService } from '@/lib/services/recommendationService';
 
 export function useRecommendations() {
     const [recs, setRecs] = useState<Recommendation[]>([]);
@@ -20,67 +20,46 @@ export function useRecommendations() {
         display_order: 0
     });
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         try {
-            // Fetch recommendations
-            const { data: recData } = await supabase
-                .from('recommendations')
-                .select('*')
-                .order('display_order', { ascending: true });
-            if (recData) setRecs(recData);
-
-            // Fetch products catalog for matching
-            const { data: prodData } = await supabase
-                .from('products')
-                .select('id, name, price, images, main_image, image_url');
-            if (prodData) {
-                const formatted: CatalogProduct[] = prodData.map((p: any) => ({
-                    id: p.id,
-                    name: p.name || 'Produto sem nome',
-                    price: typeof p.price === 'number' ? p.price : parseFloat(p.price || '0'),
-                    image: p.main_image || p.image_url || (Array.isArray(p.images) ? p.images[0] : null) || ''
-                }));
-                setCatalogProducts(formatted);
-            }
+            const [recData, prodData] = await Promise.all([
+                recommendationService.getAll(),
+                recommendationService.getCatalogProducts()
+            ]);
+            setRecs(recData);
+            setCatalogProducts(prodData);
         } catch (err) {
             console.error('Erro ao carregar dados de recomendações:', err);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchData();
+    }, [fetchData]);
+
+    const toggleActive = useCallback(async (id: number, currentStatus: boolean) => {
+        try {
+            await recommendationService.toggleStatus(id, !currentStatus);
+            setRecs(prev => prev.map(item => item.id === id ? { ...item, is_active: !currentStatus } : item));
+        } catch (err) {
+            console.error('Erro ao alterar status:', err);
+        }
     }, []);
 
-    const toggleActive = async (id: number, currentStatus: boolean) => {
-        try {
-            const { error } = await supabase
-                .from('recommendations')
-                .update({ is_active: !currentStatus })
-                .eq('id', id);
-            if (!error) {
-                setRecs(prev => prev.map(item => item.id === id ? { ...item, is_active: !currentStatus } : item));
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    const handleDelete = async (id: number) => {
+    const handleDelete = useCallback(async (id: number) => {
         if (!confirm('Tem certeza que deseja excluir esta recomendação?')) return;
         try {
-            const { error } = await supabase.from('recommendations').delete().eq('id', id);
-            if (!error) {
-                setRecs(prev => prev.filter(item => item.id !== id));
-            }
+            await recommendationService.delete(id);
+            setRecs(prev => prev.filter(item => item.id !== id));
         } catch (err) {
-            console.error(err);
+            console.error('Erro ao excluir recomendação:', err);
         }
-    };
+    }, []);
 
-    const handleOpenNew = () => {
+    const handleOpenNew = useCallback(() => {
         setEditingItem({
             title: '',
             description: '',
@@ -91,38 +70,40 @@ export function useRecommendations() {
             display_order: recs.length + 1
         });
         setShowModal(true);
-    };
+    }, [recs.length]);
 
-    const handleOpenEdit = (item: Recommendation) => {
+    const handleOpenEdit = useCallback((item: Recommendation) => {
         setEditingItem(item);
         setShowModal(true);
-    };
+    }, []);
 
-    const handleSave = async (e: React.FormEvent) => {
+    const handleSave = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingItem.title) return alert('O título é obrigatório.');
 
         setSaving(true);
         try {
             if (editingItem.id) {
-                const { error } = await supabase
-                    .from('recommendations')
-                    .update(editingItem)
-                    .eq('id', editingItem.id);
-                if (!error) await fetchData();
+                await recommendationService.update(editingItem.id, editingItem);
             } else {
-                const { error } = await supabase
-                    .from('recommendations')
-                    .insert([{ ...editingItem, display_order: recs.length + 1 }]);
-                if (!error) await fetchData();
+                await recommendationService.create({
+                    title: editingItem.title,
+                    description: editingItem.description || '',
+                    image: editingItem.image || '',
+                    procedures: editingItem.procedures || [],
+                    product_indexes: editingItem.product_indexes || [],
+                    is_active: editingItem.is_active ?? true,
+                    display_order: recs.length + 1
+                });
             }
+            await fetchData();
             setShowModal(false);
         } catch (err) {
-            console.error(err);
+            console.error('Erro ao salvar recomendação:', err);
         } finally {
             setSaving(false);
         }
-    };
+    }, [editingItem, recs.length, fetchData]);
 
     return {
         recs,

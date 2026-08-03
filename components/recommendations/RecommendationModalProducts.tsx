@@ -44,7 +44,6 @@ export const RecommendationModalProducts: React.FC<RecommendationModalProductsPr
 
     return (
         <div style={{ marginTop: '1.25rem' }}>
-            {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.65rem' }}>
                 <ShoppingBag size={16} color="#f97316" />
                 <h4 style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
@@ -52,7 +51,6 @@ export const RecommendationModalProducts: React.FC<RecommendationModalProductsPr
                 </h4>
             </div>
 
-            {/* Recommended Products Cards Grid */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.75rem' }}>
                 {currentProductIndexes.map((prodIdx) => {
                     const prod = catalogProducts[prodIdx] || {
@@ -72,7 +70,7 @@ export const RecommendationModalProducts: React.FC<RecommendationModalProductsPr
                                 padding: '8px',
                                 border: '1px solid var(--border)',
                                 borderRadius: '12px',
-                                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                                backgroundColor: 'var(--card-bg)',
                                 position: 'relative'
                             }}
                         >
@@ -85,7 +83,7 @@ export const RecommendationModalProducts: React.FC<RecommendationModalProductsPr
                                 <p style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     {prod.name}
                                 </p>
-                                <p style={{ fontSize: '11px', color: '#f97316', fontWeight: 700, margin: 0 }}>
+                                <p style={{ fontSize: '11px', color: '#f97316', fontWeight: 600, margin: 0 }}>
                                     {formattedPrice}
                                 </p>
                             </div>
@@ -102,7 +100,6 @@ export const RecommendationModalProducts: React.FC<RecommendationModalProductsPr
                 })}
             </div>
 
-            {/* Custom System Dropdown to Add Product */}
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <div style={{ flex: 1 }}>
                     <CustomDropdown
