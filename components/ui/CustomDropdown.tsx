@@ -28,7 +28,7 @@ export interface CustomDropdownProps {
     compact?: boolean;
 }
 
-export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = false, disabled = false, multiple = false, error = false, usePortal = false, grid = false, gridColumns = 4, dropdownWidth, compact = false }: CustomDropdownProps) {
+export function CustomDropdown({ label, options, value, onChange, placeholder, className = '', searchable = true, disabled = false, multiple = false, error = false, usePortal = false, grid = false, gridColumns = 4, dropdownWidth, compact = false }: CustomDropdownProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 0 });

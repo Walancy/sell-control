@@ -35,6 +35,8 @@ import { paymentService } from '@/lib/services/paymentService';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { supabase } from '@/lib/supabase';
 import { OrderChannelBadge } from '@/components/orders/OrderChannelBadge';
 import { OrderChannelFilter, ChannelFilterValue } from '@/components/orders/OrderChannelFilter';
@@ -134,6 +136,15 @@ export default function OrdersPage() {
     const [selectedOrderId, setSelectedOrderId] = useState<string>('');
     const [selectedInstallment, setSelectedInstallment] = useState<string>('');
 
+    // Toasts & Confirm Modal (substitui alert()/confirm() nativos)
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
+
     useEffect(() => {
         loadData();
     }, []);
@@ -184,27 +195,39 @@ export default function OrdersPage() {
     };
 
     const handleDeleteOrder = async (orderId: string) => {
-        if (!confirm('Tem certeza que deseja excluir esta venda? Esta ação não pode ser desfeita.')) return;
-        try {
-            await orderService.delete(orderId);
-            setOrders(prev => prev.filter(o => o.id !== orderId));
-            setSelectedOrderIds(prev => prev.filter(id => id !== orderId));
-        } catch (error) {
-            console.error('Error deleting order:', error);
-            alert('Erro ao excluir venda');
-        }
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Venda',
+            message: 'Tem certeza que deseja excluir esta venda? Esta ação não pode ser desfeita.',
+            onConfirm: async () => {
+                try {
+                    await orderService.delete(orderId);
+                    setOrders(prev => prev.filter(o => o.id !== orderId));
+                    setSelectedOrderIds(prev => prev.filter(id => id !== orderId));
+                } catch (error) {
+                    console.error('Error deleting order:', error);
+                    showToast('Erro ao excluir venda', 'error');
+                }
+            }
+        });
     };
 
     const handleBulkDelete = async () => {
-        if (!confirm(`Tem certeza que deseja excluir ${selectedOrderIds.length} vendas?`)) return;
-        try {
-            await Promise.all(selectedOrderIds.map(id => orderService.delete(id)));
-            setOrders(prev => prev.filter(o => !selectedOrderIds.includes(o.id)));
-            setSelectedOrderIds([]);
-        } catch (error) {
-            console.error('Error deleting orders:', error);
-            alert('Erro ao excluir vendas');
-        }
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Vendas',
+            message: `Tem certeza que deseja excluir ${selectedOrderIds.length} vendas?`,
+            onConfirm: async () => {
+                try {
+                    await Promise.all(selectedOrderIds.map(id => orderService.delete(id)));
+                    setOrders(prev => prev.filter(o => !selectedOrderIds.includes(o.id)));
+                    setSelectedOrderIds([]);
+                } catch (error) {
+                    console.error('Error deleting orders:', error);
+                    showToast('Erro ao excluir vendas', 'error');
+                }
+            }
+        });
     };
 
     const toggleSelectOrder = (orderId: string) => {
@@ -230,7 +253,7 @@ export default function OrdersPage() {
 
     const handleCreatePayment = async () => {
         if (!paymentAmount || !selectedCustomerId) {
-            alert('Preencha todos os campos obrigatórios (valor e cliente)');
+            showToast('Preencha todos os campos obrigatórios (valor e cliente)', 'error');
             return;
         }
 
@@ -253,10 +276,10 @@ export default function OrdersPage() {
 
             resetPaymentForm();
             setIsPaymentModalOpen(false);
-            alert('Pagamento registrado com sucesso!');
+            showToast('Pagamento registrado com sucesso!');
         } catch (error) {
             console.error('Error creating payment:', error);
-            alert('Erro ao registrar pagamento.');
+            showToast('Erro ao registrar pagamento.', 'error');
         }
     };
 
@@ -274,7 +297,7 @@ export default function OrdersPage() {
 
     const handleUpdatePayment = async () => {
         if (!editingPayment || !paymentAmount) {
-            alert('Preencha todos os campos obrigatórios (valor)');
+            showToast('Preencha todos os campos obrigatórios (valor)', 'error');
             return;
         }
 
@@ -300,29 +323,34 @@ export default function OrdersPage() {
 
             resetPaymentForm();
             setIsPaymentModalOpen(false);
-            alert('Pagamento atualizado com sucesso!');
+            showToast('Pagamento atualizado com sucesso!');
         } catch (error) {
             console.error('Error updating payment:', error);
-            alert('Erro ao atualizar pagamento.');
+            showToast('Erro ao atualizar pagamento.', 'error');
         }
     };
 
     const handleDeletePayment = async (paymentId: string) => {
-        if (!confirm('Tem certeza que deseja excluir este pagamento?')) return;
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Pagamento',
+            message: 'Tem certeza que deseja excluir este pagamento?',
+            onConfirm: async () => {
+                try {
+                    await paymentService.delete(paymentId);
+                    setPayments(prev => prev.filter(p => p.id !== paymentId));
 
-        try {
-            await paymentService.delete(paymentId);
-            setPayments(prev => prev.filter(p => p.id !== paymentId));
+                    // Reload orders
+                    const ordersData = await orderService.getAll();
+                    setOrders(ordersData);
 
-            // Reload orders
-            const ordersData = await orderService.getAll();
-            setOrders(ordersData);
-
-            alert('Pagamento excluído com sucesso!');
-        } catch (error) {
-            console.error('Error deleting payment:', error);
-            alert('Erro ao excluir pagamento');
-        }
+                    showToast('Pagamento excluído com sucesso!');
+                } catch (error) {
+                    console.error('Error deleting payment:', error);
+                    showToast('Erro ao excluir pagamento', 'error');
+                }
+            }
+        });
     };
 
     const resetPaymentForm = () => {
@@ -1473,6 +1501,15 @@ export default function OrdersPage() {
                         </div>
                     </div>
                 </Modal>
+
+                <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
+                <ConfirmModal
+                    isOpen={confirmState.isOpen}
+                    onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                    onConfirm={confirmState.onConfirm}
+                    title={confirmState.title}
+                    message={confirmState.message}
+                />
             </div>
         </AppLayout >
     );

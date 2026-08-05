@@ -37,6 +37,7 @@ import { customerService } from '@/lib/services/customerService';
 import { orderService } from '@/lib/services/orderService';
 import { paymentService } from '@/lib/services/paymentService';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { Customer, Order, CustomerPayment } from '@/lib/types';
@@ -62,6 +63,13 @@ export default function CustomerDetailsClientPage() {
     const [paymentNotes, setPaymentNotes] = useState('');
     const [selectedOrderId, setSelectedOrderId] = useState<string>('');
     const [selectedInstallment, setSelectedInstallment] = useState<string>('');
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
 
     // Calculated KPIs - must be before useEffect
     const totalPaid = useMemo(() => {
@@ -129,20 +137,26 @@ export default function CustomerDetailsClientPage() {
 
     const orderHistory = orders;
 
-    const handleDeleteOrder = async (orderId: string) => {
-        if (!confirm('Tem certeza que deseja excluir esta venda? Esta ação não pode ser desfeita.')) return;
-        try {
-            await orderService.delete(orderId);
-            setOrders(prev => prev.filter(o => o.id !== orderId));
-        } catch (error) {
-            console.error('Error deleting order:', error);
-            alert('Erro ao excluir venda');
-        }
+    const handleDeleteOrder = (orderId: string) => {
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Venda',
+            message: 'Tem certeza que deseja excluir esta venda? Esta ação não pode ser desfeita.',
+            onConfirm: async () => {
+                try {
+                    await orderService.delete(orderId);
+                    setOrders(prev => prev.filter(o => o.id !== orderId));
+                } catch (error) {
+                    console.error('Error deleting order:', error);
+                    showToast('Erro ao excluir venda', 'error');
+                }
+            }
+        });
     };
 
     const handleCreatePayment = async () => {
         if (!paymentAmount || isNaN(parseFloat(paymentAmount))) {
-            alert('Por favor, digite um valor válido.');
+            showToast('Por favor, digite um valor válido.', 'error');
             return;
         }
 
@@ -174,26 +188,32 @@ export default function CustomerDetailsClientPage() {
             setPaymentDate(new Date().toISOString().split('T')[0]);
         } catch (error) {
             console.error('Error creating payment:', error);
-            alert('Erro ao registrar pagamento.');
+            showToast('Erro ao registrar pagamento.', 'error');
         }
     };
 
-    const handleDeletePayment = async (paymentId: string) => {
-        if (!confirm('Tem certeza que deseja excluir este pagamento?')) return;
-        try {
-            const payment = payments.find(p => p.id === paymentId);
-            await paymentService.delete(paymentId);
-            setPayments(prev => prev.filter(p => p.id !== paymentId));
+    const handleDeletePayment = (paymentId: string) => {
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Pagamento',
+            message: 'Tem certeza que deseja excluir este pagamento?',
+            onConfirm: async () => {
+                try {
+                    const payment = payments.find(p => p.id === paymentId);
+                    await paymentService.delete(paymentId);
+                    setPayments(prev => prev.filter(p => p.id !== paymentId));
 
-            // Recarregar vendas se o pagamento estava associado a uma
-            // if (payment?.order_id) {
-            const ordersData = await orderService.getByCustomerId(customerId);
-            setOrders(ordersData);
-            // }
-        } catch (error) {
-            console.error('Error deleting payment:', error);
-            alert('Erro ao excluir pagamento');
-        }
+                    // Recarregar vendas se o pagamento estava associado a uma
+                    // if (payment?.order_id) {
+                    const ordersData = await orderService.getByCustomerId(customerId);
+                    setOrders(ordersData);
+                    // }
+                } catch (error) {
+                    console.error('Error deleting payment:', error);
+                    showToast('Erro ao excluir pagamento', 'error');
+                }
+            }
+        });
     };
 
 
@@ -660,6 +680,16 @@ export default function CustomerDetailsClientPage() {
                     title="Excluir Cliente"
                     message="Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita e removerá todo o histórico associado."
                 />
+
+                <ConfirmModal
+                    isOpen={confirmState.isOpen}
+                    onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                    onConfirm={confirmState.onConfirm}
+                    title={confirmState.title}
+                    message={confirmState.message}
+                />
+
+                <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
 
                 {/* Payment Registration Modal */}
                 {isPaymentModalOpen && (

@@ -10,6 +10,8 @@ import { useRecommendations } from '@/hooks/useRecommendations';
 import { getRecTranslation } from '@/lib/i18n/recommendationsTranslations';
 import { Sparkles } from 'lucide-react';
 import { LoadingBar } from '@/components/ui/LoadingBar';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer } from '@/components/ui/Toast';
 
 export default function RecommendationsManagementPage() {
     const {
@@ -25,7 +27,11 @@ export default function RecommendationsManagementPage() {
         handleDelete,
         handleOpenNew,
         handleOpenEdit,
-        handleSave
+        handleSave,
+        toasts,
+        setToasts,
+        confirmState,
+        setConfirmState
     } = useRecommendations();
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -64,6 +70,7 @@ export default function RecommendationsManagementPage() {
 
     return (
         <AppLayout>
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div className="animate-fade-in">
                 <RecommendationKpiStrip
                     totalCount={recs.length}
@@ -131,6 +138,14 @@ export default function RecommendationsManagementPage() {
                     onSave={handleSave}
                     catalogProducts={catalogProducts}
                     saving={saving}
+                />
+
+                <ConfirmModal
+                    isOpen={confirmState.isOpen}
+                    onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                    onConfirm={confirmState.onConfirm}
+                    title={confirmState.title}
+                    message={confirmState.message}
                 />
             </div>
         </AppLayout>

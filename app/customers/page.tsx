@@ -28,6 +28,7 @@ import { customerService } from '@/lib/services/customerService';
 import { orderService } from '@/lib/services/orderService';
 import { supabase } from '@/lib/supabase';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 
 type SortConfig = {
@@ -49,6 +50,11 @@ export default function CustomersPage() {
     const [debtModalType, setDebtModalType] = useState<'add' | 'subtract'>('add');
     const [debtAmount, setDebtAmount] = useState('');
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+    const [isRecalcConfirmOpen, setIsRecalcConfirmOpen] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     // Dropdown & Tabs Ref State
     const [isActionsOpen, setIsActionsOpen] = useState(false);
@@ -178,8 +184,23 @@ export default function CustomersPage() {
                 setCustomerToDelete(null);
             } catch (error) {
                 console.error('Error deleting customer:', error);
-                alert('Erro ao excluir cliente.');
+                showToast('Erro ao excluir cliente.', 'error');
             }
+        }
+    };
+
+    const handleRecalculate = async () => {
+        try {
+            setIsLoading(true);
+            const custs = await customerService.getAll();
+            for (const c of custs) {
+                await orderService.updateCustomerStats(c.id);
+            }
+            await loadCustomers();
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -201,7 +222,7 @@ export default function CustomersPage() {
 
     const confirmDebtOperation = async () => {
         if (!selectedCustomerId || !debtAmount || isNaN(parseFloat(debtAmount))) {
-            alert('Por favor, digite um valor válido.');
+            showToast('Por favor, digite um valor válido.', 'error');
             return;
         }
 
@@ -224,7 +245,7 @@ export default function CustomersPage() {
             setSelectedCustomerId(null);
         } catch (error) {
             console.error('Error updating debt:', error);
-            alert('Erro ao atualizar dívida.');
+            showToast('Erro ao atualizar dívida.', 'error');
         }
     };
 
@@ -489,21 +510,9 @@ export default function CustomersPage() {
                                         <span>Exportar</span>
                                     </button>
                                     <button
-                                        onClick={async () => {
+                                        onClick={() => {
                                             setIsActionsOpen(false);
-                                            if (!confirm('Deseja recalcular estatísticas de todos os clientes?')) return;
-                                            try {
-                                                setIsLoading(true);
-                                                const custs = await customerService.getAll();
-                                                for (const c of custs) {
-                                                    await orderService.updateCustomerStats(c.id);
-                                                }
-                                                await loadCustomers();
-                                            } catch (err) {
-                                                console.error(err);
-                                            } finally {
-                                                setIsLoading(false);
-                                            }
+                                            setIsRecalcConfirmOpen(true);
                                         }}
                                         style={{
                                             display: 'flex',
@@ -794,6 +803,18 @@ export default function CustomersPage() {
                     title="Excluir Cliente"
                     message="Tem certeza que deseja excluir este cliente? Todos os dados históricos e pedidos associados serão mantidos no sistema."
                 />
+
+                <ConfirmModal
+                    isOpen={isRecalcConfirmOpen}
+                    onClose={() => setIsRecalcConfirmOpen(false)}
+                    onConfirm={handleRecalculate}
+                    title="Recalcular Estatísticas"
+                    message="Deseja recalcular estatísticas de todos os clientes?"
+                    confirmText="Recalcular"
+                    type="info"
+                />
+
+                <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
 
                 {/* Debt Management Modal */}
                 {isDebtModalOpen && (

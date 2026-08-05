@@ -19,6 +19,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { Product } from '@/lib/types';
 import { productService } from '@/lib/services/productService';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 export default function NewKitPage() {
     const router = useRouter();
@@ -27,6 +28,10 @@ export default function NewKitPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [products, setProducts] = useState<Product[]>([]);
     const [isSaving, setIsSaving] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     // Tab refs for animated orange indicator
     const composicaoTabRef = useRef<HTMLButtonElement>(null);
@@ -156,11 +161,11 @@ export default function NewKitPage() {
 
     const handleSave = async () => {
         if (!kitData.name) {
-            alert('Por favor, informe o nome do kit.');
+            showToast('Por favor, informe o nome do kit.', 'error');
             return;
         }
         if (selectedProducts.length === 0) {
-            alert('Adicione pelo menos um produto ao kit.');
+            showToast('Adicione pelo menos um produto ao kit.', 'error');
             return;
         }
 
@@ -183,11 +188,11 @@ export default function NewKitPage() {
                 active: true,
                 kitItems: selectedProducts.map(p => ({ productId: p.id, quantity: p.quantity }))
             });
-            alert('Kit salvo com sucesso!');
-            router.push('/products');
+            showToast('Kit salvo com sucesso!', 'success');
+            setTimeout(() => router.push('/products'), 500);
         } catch (error) {
             console.error('Error saving kit:', error);
-            alert('Erro ao salvar kit.');
+            showToast('Erro ao salvar kit.', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -474,6 +479,8 @@ export default function NewKitPage() {
                 </>,
                 document.getElementById('app-footer-container')!
             ) : null}
+
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
         </AppLayout>
     );
 }

@@ -20,6 +20,7 @@ import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { Product } from '@/lib/types';
 import { productService } from '@/lib/services/productService';
 import { LoadingBar } from '@/components/ui/LoadingBar';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 export default function EditKitPage() {
     const router = useRouter();
@@ -30,6 +31,10 @@ export default function EditKitPage() {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     // Tab refs for animated orange indicator
     const composicaoTabRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +102,7 @@ export default function EditKitPage() {
                 }
             } catch (error) {
                 console.error('Error loading kit data:', error);
-                alert('Erro ao carregar dados do kit.');
+                showToast('Erro ao carregar dados do kit.', 'error');
             } finally {
                 setLoading(false);
             }
@@ -166,7 +171,7 @@ export default function EditKitPage() {
 
     const handleSave = async () => {
         if (!kitData.name) {
-            alert('Por favor, informe o nome do kit.');
+            showToast('Por favor, informe o nome do kit.', 'error');
             return;
         }
 
@@ -186,11 +191,11 @@ export default function EditKitPage() {
                 status: kitData.status as any,
                 kitItems: selectedProducts.map(p => ({ productId: p.id, quantity: p.quantity }))
             });
-            alert('Kit atualizado com sucesso!');
-            router.push('/products');
+            showToast('Kit atualizado com sucesso!', 'success');
+            setTimeout(() => router.push('/products'), 500);
         } catch (error) {
             console.error('Error updating kit:', error);
-            alert('Erro ao atualizar kit.');
+            showToast('Erro ao atualizar kit.', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -485,6 +490,8 @@ export default function EditKitPage() {
                 </>,
                 document.getElementById('app-footer-container')!
             ) : null}
+
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
         </AppLayout>
     );
 }

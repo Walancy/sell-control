@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/Input';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { Switch } from '@/components/ui/Switch';
 import { supabase } from '@/lib/supabase';
 import { productService } from '@/lib/services/productService';
@@ -126,8 +127,14 @@ export default function ExpensesPage() {
     const [batchEditType, setBatchEditType] = useState<'category' | 'type' | 'date' | null>(null);
     const [batchEditValue, setBatchEditValue] = useState('');
 
-
-
+    // Toasts & Confirm Modal (substitui alert()/confirm() nativos)
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
 
     // Form State
     const [formData, setFormData] = useState<Partial<Expense>>({
@@ -261,7 +268,7 @@ export default function ExpensesPage() {
             }
         } catch (error) {
             console.error('Error updating installment status:', error);
-            alert('Erro ao atualizar status da parcela.');
+            showToast('Erro ao atualizar status da parcela.', 'error');
         }
     };
 
@@ -407,7 +414,7 @@ export default function ExpensesPage() {
             resetForm();
         } catch (error) {
             console.error('Error saving expense:', error);
-            alert('Erro ao salvar despesa.');
+            showToast('Erro ao salvar despesa.', 'error');
         }
     };
 
@@ -426,7 +433,7 @@ export default function ExpensesPage() {
                 setExpenseToDelete(null);
             } catch (error) {
                 console.error('Error deleting expense:', error);
-                alert('Erro ao excluir despesa.');
+                showToast('Erro ao excluir despesa.', 'error');
             }
         }
     };
@@ -595,15 +602,21 @@ export default function ExpensesPage() {
         if (selectedExpenses.length === 0) return;
 
         if (action === 'delete') {
-            if (!confirm(`Tem certeza que deseja excluir ${selectedExpenses.length} despesas?`)) return;
-            try {
-                await Promise.all(selectedExpenses.map(id => expenseService.delete(id)));
-                await loadData();
-                setSelectedExpenses([]);
-            } catch (error) {
-                console.error(error);
-                alert('Erro ao excluir despesas.');
-            }
+            setConfirmState({
+                isOpen: true,
+                title: 'Excluir Despesas',
+                message: `Tem certeza que deseja excluir ${selectedExpenses.length} despesas?`,
+                onConfirm: async () => {
+                    try {
+                        await Promise.all(selectedExpenses.map(id => expenseService.delete(id)));
+                        await loadData();
+                        setSelectedExpenses([]);
+                    } catch (error) {
+                        console.error(error);
+                        showToast('Erro ao excluir despesas.', 'error');
+                    }
+                }
+            });
         } else if (action === 'status') {
             try {
                 await Promise.all(selectedExpenses.map(id => expenseService.update(id, { status: value })));
@@ -611,7 +624,7 @@ export default function ExpensesPage() {
                 setSelectedExpenses([]);
             } catch (error) {
                 console.error(error);
-                alert('Erro ao atualizar status.');
+                showToast('Erro ao atualizar status.', 'error');
             }
         } else if (action === 'edit') {
             try {
@@ -626,7 +639,7 @@ export default function ExpensesPage() {
                 setSelectedExpenses([]);
             } catch (error) {
                 console.error(error);
-                alert('Erro ao editar despesas.');
+                showToast('Erro ao editar despesas.', 'error');
             }
         }
     };
@@ -1500,6 +1513,15 @@ export default function ExpensesPage() {
                     onConfirm={handleDelete}
                     title="Excluir Despesa"
                     message="Tem certeza que deseja excluir esta despesa?"
+                />
+
+                <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
+                <ConfirmModal
+                    isOpen={confirmState.isOpen}
+                    onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                    onConfirm={confirmState.onConfirm}
+                    title={confirmState.title}
+                    message={confirmState.message}
                 />
             </div>
         </AppLayout >

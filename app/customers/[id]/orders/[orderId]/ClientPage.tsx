@@ -25,6 +25,8 @@ import { orderService } from '@/lib/services/orderService';
 import { Product, Order, Customer } from '@/lib/types';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { formatOrderForNFe, downloadCSV, copyToClipboard } from '@/lib/utils/nfeExport';
 
 type SaleTab = 'products' | 'payment' | 'review';
@@ -57,6 +59,13 @@ export default function OrderDetailsClientPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
     const [copied, setCopied] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
 
     // Filters for product selection
     const [selectedBrand, setSelectedBrand] = useState('Todas');
@@ -122,68 +131,74 @@ export default function OrderDetailsClientPage() {
         return [];
     };
 
-    const handlePayInstallment = async (index: number) => {
+    const handlePayInstallment = (index: number) => {
         if (!order) return;
 
-        if (!confirm(`Confirmar o recebimento da ${index + 1}ª parcela?`)) return;
+        setConfirmState({
+            isOpen: true,
+            title: 'Confirmar Recebimento',
+            message: `Confirmar o recebimento da ${index + 1}ª parcela?`,
+            onConfirm: async () => {
+                if (!order) return;
+                try {
+                    setIsLoading(true);
+                    const currentNotes = order.notes || '';
+                    const paidInstallments = getPaidInstallments(currentNotes);
 
-        try {
-            setIsLoading(true);
-            const currentNotes = order.notes || '';
-            const paidInstallments = getPaidInstallments(currentNotes);
-
-            if (!paidInstallments.includes(index)) {
-                paidInstallments.push(index);
-            }
-
-            // Remove old system data if exists
-            const cleanNotes = currentNotes.replace(/\[SYSTEM_DATA:\{.*?\}\]/g, '').trim();
-            const newSystemData = `[SYSTEM_DATA:{"paid_installments":[${paidInstallments.join(',')}]}]`;
-            const newNotes = cleanNotes ? `${cleanNotes}\n\n${newSystemData}` : newSystemData;
-
-            // Determine new payment status
-            let newStatus = order.payment_status;
-            if (paidInstallments.length === order.installments) {
-                newStatus = 'Pago';
-            } else if (paidInstallments.length > 0) {
-                newStatus = 'Parcial';
-            }
-
-            // Calculate tracking fields
-            const totalPaidInstallments = paidInstallments.length;
-            const installmentValue = order.total / order.installments;
-            const newAmountPaid = installmentValue * totalPaidInstallments;
-
-            // Calculate next due date
-            let nextDueDate = null;
-            if (totalPaidInstallments < order.installments) {
-                // Find the first unpaid installment index
-                for (let i = 0; i < order.installments; i++) {
-                    if (!paidInstallments.includes(i)) {
-                        const nextDate = new Date(order.date);
-                        nextDate.setMonth(nextDate.getMonth() + i);
-                        nextDueDate = nextDate.toISOString();
-                        break;
+                    if (!paidInstallments.includes(index)) {
+                        paidInstallments.push(index);
                     }
+
+                    // Remove old system data if exists
+                    const cleanNotes = currentNotes.replace(/\[SYSTEM_DATA:\{.*?\}\]/g, '').trim();
+                    const newSystemData = `[SYSTEM_DATA:{"paid_installments":[${paidInstallments.join(',')}]}]`;
+                    const newNotes = cleanNotes ? `${cleanNotes}\n\n${newSystemData}` : newSystemData;
+
+                    // Determine new payment status
+                    let newStatus = order.payment_status;
+                    if (paidInstallments.length === order.installments) {
+                        newStatus = 'Pago';
+                    } else if (paidInstallments.length > 0) {
+                        newStatus = 'Parcial';
+                    }
+
+                    // Calculate tracking fields
+                    const totalPaidInstallments = paidInstallments.length;
+                    const installmentValue = order.total / order.installments;
+                    const newAmountPaid = installmentValue * totalPaidInstallments;
+
+                    // Calculate next due date
+                    let nextDueDate = null;
+                    if (totalPaidInstallments < order.installments) {
+                        // Find the first unpaid installment index
+                        for (let i = 0; i < order.installments; i++) {
+                            if (!paidInstallments.includes(i)) {
+                                const nextDate = new Date(order.date);
+                                nextDate.setMonth(nextDate.getMonth() + i);
+                                nextDueDate = nextDate.toISOString();
+                                break;
+                            }
+                        }
+                    }
+
+                    const updatedOrder = {
+                        notes: newNotes,
+                        payment_status: newStatus,
+                        installments_paid: totalPaidInstallments,
+                        amount_paid: newAmountPaid,
+                        next_due_date: nextDueDate
+                    };
+
+                    await orderService.update(order.id, updatedOrder);
+                    await loadData();
+                } catch (error) {
+                    console.error('Error paying installment:', error);
+                    showToast('Erro ao baixar parcela.', 'error');
+                } finally {
+                    setIsLoading(false);
                 }
             }
-
-            const updatedOrder = {
-                notes: newNotes,
-                payment_status: newStatus,
-                installments_paid: totalPaidInstallments,
-                amount_paid: newAmountPaid,
-                next_due_date: nextDueDate
-            };
-
-            await orderService.update(order.id, updatedOrder);
-            await loadData();
-        } catch (error) {
-            console.error('Error paying installment:', error);
-            alert('Erro ao baixar parcela.');
-        } finally {
-            setIsLoading(false);
-        }
+        });
     };
 
 
@@ -269,7 +284,7 @@ export default function OrderDetailsClientPage() {
             setIsEditing(false);
         } catch (error) {
             console.error('Error saving order:', error);
-            alert('Erro ao salvar pedido.');
+            showToast('Erro ao salvar pedido.', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -803,6 +818,18 @@ export default function OrderDetailsClientPage() {
                         </>
                     )}
                 </div>
+
+                <ConfirmModal
+                    isOpen={confirmState.isOpen}
+                    onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                    onConfirm={confirmState.onConfirm}
+                    title={confirmState.title}
+                    message={confirmState.message}
+                    confirmText="Confirmar"
+                    type="info"
+                />
+
+                <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             </div>
         </AppLayout>
     );

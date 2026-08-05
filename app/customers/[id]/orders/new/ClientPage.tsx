@@ -33,6 +33,7 @@ import {
     SlidersHorizontal
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { initialProducts } from '@/lib/data';
 import { Product, Customer, Brand } from '@/lib/types';
@@ -154,6 +155,10 @@ export default function NewCustomerOrderClientPage() {
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
     const [isSaving, setIsSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     // Interest configuration
     const [interestThreshold, setInterestThreshold] = useState<number | string>(1); // Interest starts after this many installments
@@ -236,7 +241,7 @@ export default function NewCustomerOrderClientPage() {
                 const newQty = item.quantity + delta;
                 if (newQty < 1) return item;
                 if (newQty > item.product.stock) {
-                    alert(`Quantidade máxima disponível em estoque: ${item.product.stock}`);
+                    showToast(`Quantidade máxima disponível em estoque: ${item.product.stock}`, 'error');
                     return item;
                 }
                 return { ...item, quantity: newQty };
@@ -330,12 +335,12 @@ export default function NewCustomerOrderClientPage() {
         }
 
         if (selectedItems.length === 0) {
-            alert('Selecione pelo menos um produto.');
+            showToast('Selecione pelo menos um produto.', 'error');
             return;
         }
 
         if (!dueDate) {
-            alert('Selecione uma data de vencimento.');
+            showToast('Selecione uma data de vencimento.', 'error');
             return;
         }
 
@@ -369,7 +374,7 @@ export default function NewCustomerOrderClientPage() {
             await orderService.create(orderData, orderItems);
 
             console.log('Order created successfully');
-            alert('Venda registrada com sucesso!');
+            showToast('Venda registrada com sucesso!', 'success');
             router.push(`/customers/${customerId}`);
         } catch (error: any) {
             console.error('Error creating order:', error);
@@ -381,6 +386,7 @@ export default function NewCustomerOrderClientPage() {
 
     return (
         <AppLayout>
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div className="product-details-page" style={{ padding: '1.25rem 1.75rem' }}>
                 {errorMsg && (
                     <div style={{ padding: '0.85rem 1.25rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', borderRadius: '10px', color: '#ef4444', marginBottom: '1.25rem', fontSize: '13px' }}>

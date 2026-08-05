@@ -19,7 +19,7 @@ export const recommendationService = {
     async getCatalogProducts(): Promise<CatalogProduct[]> {
         const { data, error } = await supabase
             .from('products')
-            .select('id, name, price, images, main_image, image_url');
+            .select('id, name, price, image');
 
         if (error) {
             console.error('Erro no Supabase ao buscar produtos do catálogo:', error);
@@ -30,21 +30,18 @@ export const recommendationService = {
             id: string | number;
             name?: string;
             price?: number | string;
-            images?: string[];
-            main_image?: string;
-            image_url?: string;
+            image?: string;
         }
 
         return (data || []).map((p: RawProduct) => {
             const rawPrice = p.price;
             const numericPrice = typeof rawPrice === 'number' ? rawPrice : parseFloat(rawPrice || '0');
-            const mainImg = p.main_image || p.image_url || (Array.isArray(p.images) && p.images[0] ? p.images[0] : '');
 
             return {
                 id: p.id,
                 name: p.name || 'Produto sem nome',
                 price: isNaN(numericPrice) ? 0 : numericPrice,
-                image: mainImg
+                image: p.image || ''
             };
         });
     },

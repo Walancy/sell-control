@@ -77,7 +77,7 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                 </button>
 
                 {/* Left Side: Image */}
-                <div style={{ position: 'relative', width: '100%', height: '100%', borderRight: '1px solid var(--border)' }}>
+                <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden', borderRight: '1px solid var(--border)' }}>
                     <RecommendationModalImage
                         editingItem={editingItem}
                         setEditingItem={setEditingItem}
@@ -85,7 +85,7 @@ export const RecommendationModal: React.FC<RecommendationModalProps> = ({
                 </div>
 
                 {/* Right Side: Form */}
-                <form onSubmit={onSave} style={{ padding: '1.25rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <form onSubmit={onSave} style={{ padding: '1.25rem', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                         <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
                             <div style={{ flex: 1 }}>

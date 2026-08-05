@@ -18,6 +18,7 @@ import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { customerService } from '@/lib/services/customerService';
 import { maskCNPJ, maskCPF, maskPhone, maskZipCode } from '@/lib/utils/masks';
 import { LoadingBar } from '@/components/ui/LoadingBar';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 export default function EditCustomerPage() {
     const router = useRouter();
@@ -54,6 +55,10 @@ export default function EditCustomerPage() {
 
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     useEffect(() => {
         setMounted(true);
@@ -99,7 +104,7 @@ export default function EditCustomerPage() {
             }
         } catch (error) {
             console.error('Error loading customer:', error);
-            alert('Erro ao carregar dados do cliente.');
+            showToast('Erro ao carregar dados do cliente.', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -118,7 +123,7 @@ export default function EditCustomerPage() {
 
     const handleSave = async () => {
         if (!customerData.name || !customerData.email) {
-            alert('Nome e E-mail são obrigatórios.');
+            showToast('Nome e E-mail são obrigatórios.', 'error');
             return;
         }
 
@@ -138,7 +143,7 @@ export default function EditCustomerPage() {
             router.push(`/customers/${customerId}`);
         } catch (error) {
             console.error('Error updating customer:', error);
-            alert('Erro ao atualizar cliente.');
+            showToast('Erro ao atualizar cliente.', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -154,6 +159,7 @@ export default function EditCustomerPage() {
 
     return (
         <AppLayout>
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div className="product-details-page" style={{ padding: '1.25rem 1.75rem' }}>
                 {/* Top Profile Summary Card (Igual Novo Produto) */}
                 <div style={{

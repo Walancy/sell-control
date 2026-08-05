@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Plus, Trash2, Calendar, Check, X, Sparkles, Heart, Zap, ShoppingBag, Eye, Edit2, Image as ImageIcon } from 'lucide-react';
 import { BannerCardPreview } from '@/components/carousel/BannerCardPreview';
-import { BannerElement, BannerConfig } from '@/lib/types/bannerEditor';
+import { BannerElement } from '@/lib/types/bannerEditor';
+import { BackgroundConfig } from '@/components/carousel/editor/background/types';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 interface HeroSlide {
     id?: number;
@@ -27,7 +30,7 @@ interface HeroSlide {
     is_active: boolean;
     display_order: number;
     elements?: BannerElement[];
-    config?: BannerConfig;
+    config?: Partial<BackgroundConfig>;
 }
 
 export default function CarouselManagementPage() {
@@ -47,6 +50,14 @@ export default function CarouselManagementPage() {
     });
 
     const [couponInput, setCouponInput] = useState({ val: '', min: '', code: '' });
+
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
 
     const fetchSlides = async () => {
         setLoading(true);
@@ -83,16 +94,22 @@ export default function CarouselManagementPage() {
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Deseja realmente remover este banner do carrossel?')) return;
-        try {
-            const { error } = await supabase.from('hero_slides').delete().eq('id', id);
-            if (!error) {
-                setSlides(slides.filter(s => s.id !== id));
+    const handleDelete = (id: number) => {
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Banner',
+            message: 'Deseja realmente remover este banner do carrossel?',
+            onConfirm: async () => {
+                try {
+                    const { error } = await supabase.from('hero_slides').delete().eq('id', id);
+                    if (!error) {
+                        setSlides(slides.filter(s => s.id !== id));
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
             }
-        } catch (err) {
-            console.error(err);
-        }
+        });
     };
 
     const addCouponToSlide = () => {
@@ -112,7 +129,7 @@ export default function CarouselManagementPage() {
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!editingSlide.title) return alert('O título é obrigatório.');
+        if (!editingSlide.title) { showToast('O título é obrigatório.', 'error'); return; }
 
         try {
             if (editingSlide.id) {
@@ -145,6 +162,7 @@ export default function CarouselManagementPage() {
 
     return (
         <AppLayout title="Carrossel Inicial & Agendamento">
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div style={{ padding: '1.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '1.5rem' }}>
                     <Button
@@ -158,7 +176,7 @@ export default function CarouselManagementPage() {
                 {loading ? (
                     <div style={{ padding: '2rem', textAlign: 'center' }}>Carregando banners...</div>
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem' }}>
                         {slides.map((slide) => {
                             const now = new Date();
                             const isScheduled = (slide.start_date && new Date(slide.start_date) > now) || (slide.end_date && new Date(slide.end_date) < now);
@@ -436,6 +454,14 @@ export default function CarouselManagementPage() {
                     </div>
                 )}
             </div>
+
+            <ConfirmModal
+                isOpen={confirmState.isOpen}
+                onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                onConfirm={confirmState.onConfirm}
+                title={confirmState.title}
+                message={confirmState.message}
+            />
         </AppLayout>
     );
 }

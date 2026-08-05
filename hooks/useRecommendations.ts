@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Recommendation, CatalogProduct } from '@/components/recommendations/types';
 import { recommendationService } from '@/lib/services/recommendationService';
+import { ToastMessage } from '@/components/ui/Toast';
 
 export function useRecommendations() {
     const [recs, setRecs] = useState<Recommendation[]>([]);
@@ -10,6 +11,10 @@ export function useRecommendations() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [showModal, setShowModal] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
     const [editingItem, setEditingItem] = useState<Partial<Recommendation>>({
         title: '',
         description: '',
@@ -19,6 +24,10 @@ export function useRecommendations() {
         is_active: true,
         display_order: 0
     });
+
+    const showToast = useCallback((message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    }, []);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -49,14 +58,20 @@ export function useRecommendations() {
         }
     }, []);
 
-    const handleDelete = useCallback(async (id: number) => {
-        if (!confirm('Tem certeza que deseja excluir esta recomendação?')) return;
-        try {
-            await recommendationService.delete(id);
-            setRecs(prev => prev.filter(item => item.id !== id));
-        } catch (err) {
-            console.error('Erro ao excluir recomendação:', err);
-        }
+    const handleDelete = useCallback((id: number) => {
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Recomendação',
+            message: 'Tem certeza que deseja excluir esta recomendação?',
+            onConfirm: async () => {
+                try {
+                    await recommendationService.delete(id);
+                    setRecs(prev => prev.filter(item => item.id !== id));
+                } catch (err) {
+                    console.error('Erro ao excluir recomendação:', err);
+                }
+            }
+        });
     }, []);
 
     const handleOpenNew = useCallback(() => {
@@ -79,7 +94,7 @@ export function useRecommendations() {
 
     const handleSave = useCallback(async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!editingItem.title) return alert('O título é obrigatório.');
+        if (!editingItem.title) { showToast('O título é obrigatório.', 'error'); return; }
 
         setSaving(true);
         try {
@@ -103,7 +118,7 @@ export function useRecommendations() {
         } finally {
             setSaving(false);
         }
-    }, [editingItem, recs.length, fetchData]);
+    }, [editingItem, recs.length, fetchData, showToast]);
 
     return {
         recs,
@@ -118,6 +133,10 @@ export function useRecommendations() {
         handleDelete,
         handleOpenNew,
         handleOpenEdit,
-        handleSave
+        handleSave,
+        toasts,
+        setToasts,
+        confirmState,
+        setConfirmState
     };
 }

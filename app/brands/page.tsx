@@ -31,6 +31,7 @@ import {
 import { brandService } from '@/lib/services/brandService';
 import { Brand } from '@/lib/types';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 
 type SortConfig = {
@@ -48,6 +49,11 @@ export default function BrandsPage() {
     const [sortConfig, setSortConfig] = useState<SortConfig>({ key: '', direction: 'asc' });
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [brandToDelete, setBrandToDelete] = useState<string | null>(null);
+    const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     // Selection & Bulk Actions State
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -195,7 +201,7 @@ export default function BrandsPage() {
             await loadBrands();
         } catch (error) {
             console.error('Error toggling brand status:', error);
-            alert('Erro ao alterar status da marca.');
+            showToast('Erro ao alterar status da marca.', 'error');
         } finally {
             setIsLoading(false);
             setStatusConfirmModal(null);
@@ -217,27 +223,30 @@ export default function BrandsPage() {
             setIsBulkActionsDropdownOpen(false);
         } catch (error) {
             console.error('Error in bulk status update:', error);
-            alert('Erro ao atualizar marcas em lote.');
+            showToast('Erro ao atualizar marcas em lote.', 'error');
         } finally {
             setIsLoading(false);
             setBulkStatusConfirmModal(null);
         }
     };
 
-    const handleBulkDelete = async () => {
+    const handleBulkDelete = () => {
         if (selectedIds.size === 0) return;
-        if (confirm(`Deseja excluir ${selectedIds.size} marca(s) selecionada(s)?`)) {
-            try {
-                setIsLoading(true);
-                await Promise.all(Array.from(selectedIds).map(id => brandService.delete(id)));
-                await loadBrands();
-                setSelectedIds(new Set());
-            } catch (error) {
-                console.error('Error deleting brands:', error);
-                alert('Erro ao excluir algumas marcas.');
-            } finally {
-                setIsLoading(false);
-            }
+        setIsBulkDeleteConfirmOpen(true);
+    };
+
+    const confirmBulkDelete = async () => {
+        try {
+            setIsLoading(true);
+            await Promise.all(Array.from(selectedIds).map(id => brandService.delete(id)));
+            await loadBrands();
+            setSelectedIds(new Set());
+        } catch (error) {
+            console.error('Error deleting brands:', error);
+            showToast('Erro ao excluir algumas marcas.', 'error');
+        } finally {
+            setIsLoading(false);
+            setIsBulkDeleteConfirmOpen(false);
         }
     };
 
@@ -250,7 +259,7 @@ export default function BrandsPage() {
                 setIsConfirmOpen(false);
             } catch (error) {
                 console.error('Error deleting brand:', error);
-                alert('Erro ao excluir marca.');
+                showToast('Erro ao excluir marca.', 'error');
             }
         }
     };
@@ -291,6 +300,7 @@ export default function BrandsPage() {
 
     return (
         <AppLayout>
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div className="animate-fade-in">
                 {/* KPI Metric Strip */}
                 <div style={{
@@ -925,6 +935,18 @@ export default function BrandsPage() {
                     confirmText={bulkStatusConfirmModal === 'Inativo' ? 'Desativar Selecionadas' : 'Ativar Selecionadas'}
                     cancelText="Cancelar"
                     type={bulkStatusConfirmModal === 'Inativo' ? 'danger' : 'info'}
+                />
+
+                {/* Confirmation Modal for Bulk Brand Delete */}
+                <ConfirmModal
+                    isOpen={isBulkDeleteConfirmOpen}
+                    onClose={() => setIsBulkDeleteConfirmOpen(false)}
+                    onConfirm={confirmBulkDelete}
+                    title="Excluir Marcas em Lote"
+                    message={`Deseja excluir ${selectedIds.size} marca(s) selecionada(s)?`}
+                    confirmText="Excluir"
+                    cancelText="Cancelar"
+                    type="danger"
                 />
             </div>
         </AppLayout>

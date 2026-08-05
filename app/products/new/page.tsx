@@ -6,6 +6,7 @@ import { generateSuggestedSku } from '@/lib/utils/skuGenerator';
 import { calculatePriceFromMargin, calculateMarginFromPrice } from '@/lib/utils/pricingCalculator';
 import { ncmService } from '@/lib/services/ncmService';
 import { NcmSearchModal } from '@/components/products/NcmSearchModal';
+import { CreateBrandModal } from '@/components/products/CreateBrandModal';
 import { ToastContainer, ToastMessage, ToastType } from '@/components/ui/Toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -277,25 +278,28 @@ function NewProductContent() {
         loadBrands();
     }, []);
 
-    const handleCreateBrand = async () => {
-        const name = prompt('Nome da nova marca:');
-        if (name) {
-            try {
-                const { brandService } = await import('@/lib/services/brandService');
-                const newBrand = await brandService.create({
-                    name,
-                    status: 'Ativo',
-                    productCount: 0,
-                    totalSales: 0,
-                    revenue: 0,
-                    growth: 0
-                });
-                setBrands(prev => [...prev, newBrand]);
-                setProduct(prev => ({ ...prev, brand: newBrand.name }));
-            } catch (error) {
-                console.error('Erro ao criar marca:', error);
-                alert('Erro ao criar marca.');
-            }
+    const [isCreateBrandModalOpen, setIsCreateBrandModalOpen] = useState(false);
+
+    const handleCreateBrand = () => {
+        setIsCreateBrandModalOpen(true);
+    };
+
+    const handleConfirmCreateBrand = async (name: string) => {
+        try {
+            const { brandService } = await import('@/lib/services/brandService');
+            const newBrand = await brandService.create({
+                name,
+                status: 'Ativo',
+                productCount: 0,
+                totalSales: 0,
+                revenue: 0,
+                growth: 0
+            });
+            setBrands(prev => [...prev, newBrand]);
+            setProduct(prev => ({ ...prev, brand: newBrand.name }));
+        } catch (error) {
+            console.error('Erro ao criar marca:', error);
+            showToast('Erro ao criar marca.', 'error');
         }
     };
 
@@ -1349,6 +1353,13 @@ function NewProductContent() {
                 onSelectNcm={(ncmCode) => setProduct(prev => ({ ...prev, ncm: ncmCode }))}
                 initialQuery={product.subcategory || product.name || ''}
                 suggestedNcm={ncmService.getSuggestedNcm(product.category, product.subcategory, product.name)}
+            />
+
+            {/* Criar Nova Marca */}
+            <CreateBrandModal
+                isOpen={isCreateBrandModalOpen}
+                onClose={() => setIsCreateBrandModalOpen(false)}
+                onCreate={handleConfirmCreateBrand}
             />
 
             {/* Toast Notifications */}

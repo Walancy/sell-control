@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useRef } from 'react';
 import {
     AlignLeft,
     AlignCenter,
@@ -20,7 +20,8 @@ import {
     Sparkles,
     Moon,
     MoreHorizontal,
-    Maximize2
+    Maximize2,
+    Eraser
 } from 'lucide-react';
 import { HeroSlideData, BannerElement, BenefitsBarConfig } from '@/lib/types/bannerEditor';
 import { SidebarPillInput } from './FigmaSidebarInputs';
@@ -28,6 +29,8 @@ import { FigmaCouponStylePanel } from './FigmaCouponStylePanel';
 import { FigmaTextStylePanel } from './FigmaTextStylePanel';
 import { FigmaBenefitsStylePanel } from './FigmaBenefitsStylePanel';
 import { TabId } from './FigmaTabHeader';
+import { Slider } from '@/components/ui/Slider';
+import { removeSolidBackground } from '@/lib/utils/removeImageBackground';
 
 interface FigmaSidebarPanelProps {
     slide: HeroSlideData;
@@ -47,6 +50,50 @@ export function FigmaSidebarPanel({
     onChangeBenefitsConfig
 }: FigmaSidebarPanelProps) {
     const selectedElement = (slide.elements || []).find(el => el.id === selectedElementId);
+    const [bgTolerance, setBgTolerance] = useState(32);
+    const [removingBg, setRemovingBg] = useState(false);
+    const [removeBgError, setRemoveBgError] = useState<string | null>(null);
+    const removeBgDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const removeBgRequestIdRef = useRef(0);
+
+    // Debounced live preview: recomputes from the pristine `originalSrc` every time
+    // (never from an already-processed `src`), so re-adjusting stays non-destructive.
+    const scheduleBackgroundPreview = (tolerance: number, element: BannerElement) => {
+        const baseSrc = element.originalSrc || element.src;
+        if (!baseSrc || !onUpdateElement) return;
+
+        if (removeBgDebounceRef.current) clearTimeout(removeBgDebounceRef.current);
+        setRemoveBgError(null);
+
+        removeBgDebounceRef.current = setTimeout(async () => {
+            const requestId = ++removeBgRequestIdRef.current;
+            setRemovingBg(true);
+            try {
+                const result = await removeSolidBackground(baseSrc, tolerance);
+                if (requestId !== removeBgRequestIdRef.current) return; // a newer drag superseded this one
+                onUpdateElement(element.id, { src: result, originalSrc: baseSrc });
+            } catch (err) {
+                console.error('Erro ao remover fundo da imagem:', err);
+                if (requestId === removeBgRequestIdRef.current) {
+                    setRemoveBgError('Não foi possível remover o fundo desta imagem.');
+                }
+            } finally {
+                if (requestId === removeBgRequestIdRef.current) setRemovingBg(false);
+            }
+        }, 120);
+    };
+
+    const handleToleranceChange = (value: number) => {
+        setBgTolerance(value);
+        if (selectedElement && selectedElement.type === 'image') {
+            scheduleBackgroundPreview(value, selectedElement);
+        }
+    };
+
+    const handleRestoreOriginalImage = () => {
+        if (!selectedElement || !selectedElement.originalSrc || !onUpdateElement) return;
+        onUpdateElement(selectedElement.id, { src: selectedElement.originalSrc });
+    };
 
     const handleFieldChange = (field: keyof BannerElement, value: any) => {
         if (!selectedElement || !onUpdateElement) return;
@@ -277,33 +324,79 @@ export function FigmaSidebarPanel({
                         </div>
                     </div>
 
-                    {/* FILL SECTION */}
-                    <div style={sectionBoxStyle}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <span style={sectionTitleStyle}>Fill</span>
-                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                <Grid size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
-                                <Plus size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                    {/* FILL SECTION (not applicable to image elements) */}
+                    {selectedElement?.type !== 'image' && (
+                        <div style={sectionBoxStyle}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span style={sectionTitleStyle}>Fill</span>
+                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                    <Grid size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                                    <Plus size={13} color="#a1a1aa" style={{ cursor: 'pointer' }} />
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <input
+                                    type="color"
+                                    value={fillColor}
+                                    onChange={(e) => handleFieldChange('bgColor', e.target.value)}
+                                    style={{
+                                        width: '28px',
+                                        height: '28px',
+                                        padding: 0,
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        backgroundColor: 'transparent'
+                                    }}
+                                />
+                                <SidebarPillInput label="#" value={fillColor.replace('#', '')} onChange={(v) => handleFieldChange('bgColor', `#${v}`)} />
                             </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <input
-                                type="color"
-                                value={fillColor}
-                                onChange={(e) => handleFieldChange('bgColor', e.target.value)}
-                                style={{
-                                    width: '28px',
-                                    height: '28px',
-                                    padding: 0,
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    cursor: 'pointer',
-                                    backgroundColor: 'transparent'
-                                }}
-                            />
-                            <SidebarPillInput label="#" value={fillColor.replace('#', '')} onChange={(v) => handleFieldChange('bgColor', `#${v}`)} />
+                    )}
+
+                    {/* BACKGROUND REMOVAL (image elements only) — live preview while dragging */}
+                    {selectedElement?.type === 'image' && (
+                        <div style={sectionBoxStyle}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span style={sectionTitleStyle}>Remover Fundo</span>
+                                <Eraser size={13} color="#a1a1aa" />
+                            </div>
+                            <p style={{ fontSize: '10px', color: '#a1a1aa', margin: 0, lineHeight: 1.4 }}>
+                                Torna transparente a cor sólida ao redor da imagem conforme você ajusta (funciona melhor em fotos com fundo uniforme).
+                            </p>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '10.5px', color: '#a1a1aa' }}>
+                                <span style={{ width: '70px' }}>Sensibilidade</span>
+                                <div style={{ flex: 1, margin: '0 8px' }}>
+                                    <Slider min={5} max={150} value={bgTolerance} onChange={handleToleranceChange} />
+                                </div>
+                                <span style={{ color: '#ffffff', width: '28px', textAlign: 'right', fontWeight: 600 }}>{bgTolerance}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span style={{ fontSize: '10px', color: removingBg ? '#007af5' : 'transparent' }}>
+                                    Atualizando pré-visualização...
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleRestoreOriginalImage}
+                                    disabled={!selectedElement.originalSrc || selectedElement.src === selectedElement.originalSrc}
+                                    style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        color: (!selectedElement.originalSrc || selectedElement.src === selectedElement.originalSrc) ? '#52525b' : '#a1a1aa',
+                                        fontSize: '10.5px',
+                                        fontWeight: 600,
+                                        cursor: (!selectedElement.originalSrc || selectedElement.src === selectedElement.originalSrc) ? 'not-allowed' : 'pointer',
+                                        textDecoration: 'underline'
+                                    }}
+                                >
+                                    Restaurar Original
+                                </button>
+                            </div>
+                            {removeBgError && (
+                                <span style={{ fontSize: '10px', color: '#ef4444' }}>{removeBgError}</span>
+                            )}
                         </div>
-                    </div>
+                    )}
 
                     {/* TYPOGRAPHY SECTION (Enabled for Text & Editable Elements) */}
                     {selectedElement && (selectedElement.type === 'text' || selectedElement.text !== undefined) && (

@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Plus, Tag, Percent, X, Search, Calendar, Zap, ChevronDown, Download, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 export default function CouponsManagementPage() {
     const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -34,6 +36,14 @@ export default function CouponsManagementPage() {
         discount_value: 10,
         min_purchase: 0,
         is_active: true
+    });
+
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [confirmState, setConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
     });
 
     useEffect(() => {
@@ -95,14 +105,20 @@ export default function CouponsManagementPage() {
         }
     };
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Deseja realmente excluir este cupom de desconto?')) return;
-        try {
-            const { error } = await supabase.from('coupons').delete().eq('id', id);
-            if (!error) setCoupons(coupons.filter(item => item.id !== id));
-        } catch (err) {
-            console.error(err);
-        }
+    const handleDelete = (id: number) => {
+        setConfirmState({
+            isOpen: true,
+            title: 'Excluir Cupom',
+            message: 'Deseja realmente excluir este cupom de desconto?',
+            onConfirm: async () => {
+                try {
+                    const { error } = await supabase.from('coupons').delete().eq('id', id);
+                    if (!error) setCoupons(coupons.filter(item => item.id !== id));
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+        });
     };
 
     const handleCopyCode = (code: string) => {
@@ -113,7 +129,7 @@ export default function CouponsManagementPage() {
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!editingItem.code || editingItem.discount_value === undefined) return alert('Informe o código e valor do desconto.');
+        if (!editingItem.code || editingItem.discount_value === undefined) { showToast('Informe o código e valor do desconto.', 'error'); return; }
 
         const formatted = {
             ...editingItem,
@@ -181,6 +197,7 @@ export default function CouponsManagementPage() {
 
     return (
         <AppLayout>
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
             <div className="animate-fade-in">
                 {/* KPI Metric Strip */}
                 <div style={{
@@ -632,6 +649,14 @@ export default function CouponsManagementPage() {
                     </div>
                 )}
             </div>
+
+            <ConfirmModal
+                isOpen={confirmState.isOpen}
+                onClose={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
+                onConfirm={confirmState.onConfirm}
+                title={confirmState.title}
+                message={confirmState.message}
+            />
         </AppLayout>
     );
 }

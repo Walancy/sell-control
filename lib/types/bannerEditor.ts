@@ -36,6 +36,7 @@ export interface BannerElement {
     textBgPadding?: number; // px
     // Image elements
     src?: string;
+    originalSrc?: string; // pristine upload, kept so background removal can be re-applied/reverted without degrading the source
     // Layering
     zIndex?: number;
     opacity?: number; // 0-100%

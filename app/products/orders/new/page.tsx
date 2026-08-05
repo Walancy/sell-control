@@ -20,12 +20,17 @@ import { productService } from '@/lib/services/productService';
 import { customerService } from '@/lib/services/customerService';
 import { orderService } from '@/lib/services/orderService';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 
 function NewOrderPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const ids = searchParams.get('ids')?.split(',') || [];
     const [mounted, setMounted] = useState(false);
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
 
     const [extraValue, setExtraValue] = useState<number | string>(0);
     const [orderItems, setOrderItems] = useState<{ product: Product, quantity: number | string }[]>([]);
@@ -59,7 +64,7 @@ function NewOrderPageContent() {
                 setCustomers(customersData);
             } catch (error) {
                 console.error('Error loading data:', error);
-                alert('Erro ao carregar dados.');
+                showToast('Erro ao carregar dados.', 'error');
             } finally {
                 setIsLoading(false);
             }
@@ -76,13 +81,13 @@ function NewOrderPageContent() {
 
     const handleCreateOrder = async () => {
         if (!selectedCustomerId) {
-            alert('Selecione um cliente para continuar.');
+            showToast('Selecione um cliente para continuar.', 'error');
             return;
         }
         const validItems = orderItems.filter(item => (Number(item.quantity) || 0) > 0);
 
         if (validItems.length === 0) {
-            alert('Adicione produtos com quantidade maior que zero ao pedido.');
+            showToast('Adicione produtos com quantidade maior que zero ao pedido.', 'error');
             return;
         }
 
@@ -111,11 +116,11 @@ function NewOrderPageContent() {
             }));
 
             await orderService.create(orderData, itemsData);
-            alert('Pedido criado com sucesso!');
-            router.push('/orders');
+            showToast('Pedido criado com sucesso!', 'success');
+            setTimeout(() => router.push('/orders'), 500);
         } catch (error) {
             console.error('Error creating order:', error);
-            alert('Erro ao criar pedido.');
+            showToast('Erro ao criar pedido.', 'error');
         } finally {
             setIsSubmitting(false);
         }
@@ -333,6 +338,8 @@ function NewOrderPageContent() {
                 </>,
                 document.getElementById('app-footer-container')!
             ) : null}
+
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
         </div>
     );
 }

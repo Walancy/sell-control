@@ -38,6 +38,7 @@ import { brandService } from '@/lib/services/brandService';
 import { Modal } from '@/components/ui/Modal';
 import { ProductForm } from './ProductForm';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { CustomDropdown } from '@/components/ui/CustomDropdown';
 import { LoadingBar } from '@/components/ui/LoadingBar';
 
@@ -77,6 +78,14 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
     const [isBulkActionsDropdownOpen, setIsBulkActionsDropdownOpen] = useState(false);
     const bulkDropdownRef = useRef<HTMLDivElement>(null);
 
+    const [toasts, setToasts] = useState<ToastMessage[]>([]);
+    const showToast = (message: string, type: ToastMessage['type'] = 'success') => {
+        setToasts(prev => [...prev, { id: Date.now().toString(), message, type }]);
+    };
+    const [bulkConfirmState, setBulkConfirmState] = useState<{ isOpen: boolean; title: string; message: string; onConfirm: () => void }>({
+        isOpen: false, title: '', message: '', onConfirm: () => {}
+    });
+
     const handleDeleteBrand = async () => {
         try {
             let targetId = brandId;
@@ -91,7 +100,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             }
         } catch (error) {
             console.error('Error deleting brand:', error);
-            alert('Erro ao excluir marca.');
+            showToast('Erro ao excluir marca.', 'error');
         }
     };
 
@@ -264,7 +273,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             ));
         } catch (error) {
             console.error('Error toggling product status:', error);
-            alert('Erro ao alterar status do produto.');
+            showToast('Erro ao alterar status do produto.', 'error');
         }
     };
 
@@ -294,7 +303,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
                 );
 
                 if (isDuplicate) {
-                    alert('Já existe um produto com este nome para esta marca.');
+                    showToast('Já existe um produto com este nome para esta marca.', 'error');
                     return;
                 }
 
@@ -306,7 +315,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             setDuplicatingProduct(null);
         } catch (error) {
             console.error('Error creating product:', error);
-            alert('Erro ao criar produto.');
+            showToast('Erro ao criar produto.', 'error');
         }
     };
 
@@ -326,7 +335,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             setEditingProduct(null);
         } catch (error) {
             console.error('Error updating product:', error);
-            alert('Erro ao atualizar produto.');
+            showToast('Erro ao atualizar produto.', 'error');
         }
     };
 
@@ -380,10 +389,10 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             setIsPriceAdjustmentOpen(false);
             setPriceAdjustmentValue(0);
             setSelectedIds(new Set());
-            alert('Preços atualizados com sucesso!');
+            showToast('Preços atualizados com sucesso!', 'success');
         } catch (error) {
             console.error('Error updating prices:', error);
-            alert('Erro ao atualizar preços.');
+            showToast('Erro ao atualizar preços.', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -417,10 +426,10 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
             setIsStockAdjustmentOpen(false);
             setStockAdjustmentValue(0);
             setSelectedIds(new Set());
-            alert('Estoque atualizado com sucesso!');
+            showToast('Estoque atualizado com sucesso!', 'success');
         } catch (error) {
             console.error('Error updating stock:', error);
-            alert('Erro ao atualizar estoque.');
+            showToast('Erro ao atualizar estoque.', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -439,7 +448,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
                 setProductToDelete(null);
             } catch (error) {
                 console.error('Error deleting product:', error);
-                alert('Erro ao excluir produto.');
+                showToast('Erro ao excluir produto.', 'error');
             }
         }
     };
@@ -447,37 +456,47 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
     const handleBulkVisibilityToggle = async () => {
         if (selectedIds.size === 0) return;
         const action = activeTab === 'active' ? 'ocultar' : 'exibir';
-        if (confirm(`Deseja ${action} ${selectedIds.size} produtos selecionados?`)) {
-            try {
-                setIsLoading(true);
-                const newActiveStatus = activeTab === 'hidden'; // If hidden, make active (true). If active, make inactive (false).
+        setBulkConfirmState({
+            isOpen: true,
+            title: activeTab === 'active' ? 'Ocultar Produtos' : 'Exibir Produtos',
+            message: `Deseja ${action} ${selectedIds.size} produtos selecionados?`,
+            onConfirm: async () => {
+                try {
+                    setIsLoading(true);
+                    const newActiveStatus = activeTab === 'hidden'; // If hidden, make active (true). If active, make inactive (false).
 
-                await Promise.all(Array.from(selectedIds).map(id => productService.update(id, { active: newActiveStatus })));
+                    await Promise.all(Array.from(selectedIds).map(id => productService.update(id, { active: newActiveStatus })));
 
-                await loadProducts();
-                setSelectedIds(new Set());
-                alert(`Produtos ${action === 'ocultar' ? 'ocultados' : 'exibidos'} com sucesso!`);
-            } catch (error) {
-                console.error(`Error toggling visibility:`, error);
-                alert(`Erro ao ${action} produtos.`);
-            } finally {
-                setIsLoading(false);
+                    await loadProducts();
+                    setSelectedIds(new Set());
+                    showToast(`Produtos ${action === 'ocultar' ? 'ocultados' : 'exibidos'} com sucesso!`, 'success');
+                } catch (error) {
+                    console.error(`Error toggling visibility:`, error);
+                    showToast(`Erro ao ${action} produtos.`, 'error');
+                } finally {
+                    setIsLoading(false);
+                }
             }
-        }
+        });
     };
 
     const handleBulkDelete = async () => {
         if (selectedIds.size === 0) return;
-        if (confirm(`Deseja excluir ${selectedIds.size} produtos selecionados?`)) {
-            try {
-                await Promise.all(Array.from(selectedIds).map(id => productService.delete(id)));
-                await loadProducts();
-                setSelectedIds(new Set());
-            } catch (error) {
-                console.error('Error deleting products:', error);
-                alert('Erro ao excluir alguns produtos.');
+        setBulkConfirmState({
+            isOpen: true,
+            title: 'Excluir Produtos',
+            message: `Deseja excluir ${selectedIds.size} produtos selecionados?`,
+            onConfirm: async () => {
+                try {
+                    await Promise.all(Array.from(selectedIds).map(id => productService.delete(id)));
+                    await loadProducts();
+                    setSelectedIds(new Set());
+                } catch (error) {
+                    console.error('Error deleting products:', error);
+                    showToast('Erro ao excluir alguns produtos.', 'error');
+                }
             }
-        }
+        });
     };
 
     const handleBulkEcommerceToggle = async (explicitState?: boolean) => {
@@ -2220,7 +2239,7 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
                                         setSelectedIds(new Set());
                                     } catch (error) {
                                         console.error('Error toggling e-commerce status:', error);
-                                        alert('Erro ao alterar status do E-commerce.');
+                                        showToast('Erro ao alterar status do E-commerce.', 'error');
                                     } finally {
                                         setIsLoading(false);
                                     }
@@ -2255,6 +2274,17 @@ export function ProductList({ brandFilter, brandId }: ProductListProps = {}) {
                 cancelText="Cancelar"
                 type="danger"
             />
+
+            {/* Confirmation Modal for Bulk Actions */}
+            <ConfirmModal
+                isOpen={bulkConfirmState.isOpen}
+                onClose={() => setBulkConfirmState(prev => ({ ...prev, isOpen: false }))}
+                onConfirm={bulkConfirmState.onConfirm}
+                title={bulkConfirmState.title}
+                message={bulkConfirmState.message}
+            />
+
+            <ToastContainer toasts={toasts} onClose={id => setToasts(prev => prev.filter(t => t.id !== id))} />
         </div>
     );
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from 'react';
-import { MousePointer2, Type, Undo2, Redo2, Monitor, Tablet, Smartphone, Scale } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { MousePointer2, Type, Image as ImageIcon, Undo2, Redo2, Monitor, Tablet, Smartphone, Scale } from 'lucide-react';
 
 interface FigmaFloatingToolbarProps {
     activeTool?: string;
     onSelectTool?: (toolId: string) => void;
+    onInsertImage?: (dataUrl: string) => void;
     onUndo?: () => void;
     onRedo?: () => void;
     canUndo?: boolean;
@@ -19,6 +20,7 @@ interface FigmaFloatingToolbarProps {
 export function FigmaFloatingToolbar({
     activeTool = 'select',
     onSelectTool,
+    onInsertImage,
     onUndo,
     onRedo,
     canUndo = false,
@@ -29,10 +31,24 @@ export function FigmaFloatingToolbar({
     onToggleScaleMode
 }: FigmaFloatingToolbarProps) {
     const [currentTool, setCurrentTool] = useState(activeTool);
+    const imageInputRef = useRef<HTMLInputElement>(null);
 
     const handleToolClick = (id: string) => {
         setCurrentTool(id);
         onSelectTool?.(id);
+    };
+
+    const handleImageFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const result = event.target?.result as string;
+                if (result) onInsertImage?.(result);
+            };
+            reader.readAsDataURL(file);
+        }
+        e.target.value = '';
     };
 
     return (
@@ -69,6 +85,17 @@ export function FigmaFloatingToolbar({
 
             <button type="button" onClick={() => handleToolClick('text')} style={{ height: '28px', width: '28px', borderRadius: '6px', border: 'none', backgroundColor: currentTool === 'text' ? '#007af5' : 'transparent', color: currentTool === 'text' ? '#ffffff' : '#a1a1aa', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} title="Texto">
                 <Type size={15} />
+            </button>
+
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/png"
+                onChange={handleImageFileSelected}
+                style={{ display: 'none' }}
+            />
+            <button type="button" onClick={() => imageInputRef.current?.click()} style={{ height: '28px', width: '28px', borderRadius: '6px', border: 'none', backgroundColor: 'transparent', color: '#a1a1aa', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} title="Inserir Imagem (PNG)">
+                <ImageIcon size={15} />
             </button>
         </div>
     );

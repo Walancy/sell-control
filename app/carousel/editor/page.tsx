@@ -337,8 +337,33 @@ function BannerEditorPageContent() {
             elements: [...(prev.elements || []), newElement]
         }));
 
+        justSelectedTimeRef.current = Date.now();
         setSelectedElementId(newId);
         setActiveTool('select');
+    };
+
+    const handleInsertImage = (dataUrl: string) => {
+        setPast(p => [...p, slide]);
+        setFuture([]);
+        const newId = `img_${Date.now()}`;
+        const newElement: BannerElement = {
+            id: newId,
+            type: 'image',
+            x: 35 + (((slide.elements?.length || 0) * 4) % 30),
+            y: 30 + (((slide.elements?.length || 0) * 4) % 30),
+            width: 25,
+            height: 35,
+            zIndex: (slide.elements?.length || 0) + 1,
+            opacity: 100,
+            src: dataUrl,
+            originalSrc: dataUrl
+        };
+        setSlide(prev => ({
+            ...prev,
+            elements: [...(prev.elements || []), newElement]
+        }));
+        justSelectedTimeRef.current = Date.now();
+        setSelectedElementId(newId);
     };
 
     const handleAddCouponFromTable = (couponElementPartial: Partial<BannerElement>) => {
@@ -358,6 +383,7 @@ function BannerEditorPageContent() {
             ...prev,
             elements: [...(prev.elements || []), newElement]
         }));
+        justSelectedTimeRef.current = Date.now();
         setSelectedElementId(newId);
     };
 
@@ -411,6 +437,13 @@ function BannerEditorPageContent() {
         const startElX = targetEl.x ?? 0;
         const startElY = targetEl.y ?? 0;
         const rect = canvasRef.current.getBoundingClientRect();
+        // A plain click always has a pixel or two of natural hand jitter between
+        // mousedown and mouseup. Without a threshold, that jitter alone was enough
+        // to nudge the element's position mid-click, which could shift it out from
+        // under the pointer and make the trailing click land on empty canvas —
+        // instantly deselecting the element the user had just clicked.
+        const DRAG_THRESHOLD_PX = 4;
+        let dragStarted = false;
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
             if (moveEvent.buttons === 0) {
@@ -420,6 +453,14 @@ function BannerEditorPageContent() {
             if (!canvasRef.current) return;
             const deltaX = moveEvent.clientX - startX;
             const deltaY = moveEvent.clientY - startY;
+
+            if (!dragStarted) {
+                if (Math.abs(deltaX) < DRAG_THRESHOLD_PX && Math.abs(deltaY) < DRAG_THRESHOLD_PX) {
+                    return;
+                }
+                dragStarted = true;
+            }
+
             const deltaXPercent = (deltaX / rect.width) * 100;
             const deltaYPercent = (deltaY / rect.height) * 100;
 
@@ -813,26 +854,6 @@ function BannerEditorPageContent() {
                                 }} />
                             )}
 
-                            {/* Canvas Banner Text Content */}
-                            <div style={{
-                                position: 'relative',
-                                zIndex: 2,
-                                textAlign: 'center',
-                                padding: '0 20px',
-                                color: '#ffffff'
-                            }}>
-                                {slide.title && (
-                                    <h2 style={{ fontSize: '22px', fontWeight: 500, marginBottom: '6px', letterSpacing: '-0.02em' }}>
-                                        {slide.title}
-                                    </h2>
-                                )}
-                                {slide.subtitle && (
-                                    <p style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.8)', fontWeight: 400 }}>
-                                        {slide.subtitle}
-                                    </p>
-                                )}
-                            </div>
-
                             {/* Canvas Elements Layer */}
                             {(slide.elements || []).map((el) => {
                                 const isSelected = selectedElementId === el.id;
@@ -844,10 +865,12 @@ function BannerEditorPageContent() {
                                         data-element-id={el.id}
                                         onClick={(e) => {
                                             e.stopPropagation();
+                                            justSelectedTimeRef.current = Date.now();
                                             setSelectedElementId(el.id);
                                         }}
                                         onMouseDown={(e) => {
                                             e.stopPropagation();
+                                            justSelectedTimeRef.current = Date.now();
                                             setSelectedElementId(el.id);
                                             handleElementMouseDown(el.id, e);
                                         }}
@@ -905,6 +928,12 @@ function BannerEditorPageContent() {
                                             <svg viewBox="0 0 100 100" width="100%" height="100%">
                                                 <path d={el.text || "M 10 80 Q 50 10 90 80"} fill="none" stroke={el.textColor || '#3b82f6'} strokeWidth={el.borderWidth ?? 3} strokeLinecap="round" />
                                             </svg>
+                                        )}
+                                        {el.type === 'image' && el.src && (
+                                            <div style={{ width: '100%', height: '100%', borderRadius: `${el.borderRadius ?? 0}px`, overflow: 'hidden' }}>
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src={el.src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} draggable={false} />
+                                            </div>
                                         )}
                                         {el.type === 'text' && (
                                             editingTextId === el.id ? (
@@ -1132,6 +1161,7 @@ function BannerEditorPageContent() {
                         <FigmaFloatingToolbar
                             activeTool={activeTool}
                             onSelectTool={handleSelectTool}
+                            onInsertImage={handleInsertImage}
                             onUndo={handleUndo}
                             onRedo={handleRedo}
                             canUndo={past.length > 0}
