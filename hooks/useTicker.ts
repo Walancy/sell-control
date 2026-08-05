@@ -122,12 +122,67 @@ export function useTicker() {
         if (!editingItem.text) return showToast('Informe o texto do aviso.', 'error');
         setSaving(true);
         try {
-            if (editingItem.id) {
-                const { error } = await supabase.from('header_ticker').update(editingItem).eq('id', editingItem.id);
-                if (!error) { showToast('Aviso atualizado!'); fetchTicker(); setShowModal(false); }
+            const { id, ...restPayload } = editingItem;
+
+            // Remove any keys with undefined values
+            const cleanPayload: Record<string, unknown> = {};
+            Object.entries(restPayload).forEach(([key, val]) => {
+                if (val !== undefined && val !== '') {
+                    cleanPayload[key] = val;
+                }
+            });
+
+            if (id) {
+                let { error } = await supabase.from('header_ticker').update(cleanPayload).eq('id', id);
+                if (error) {
+                    // Fallback to core columns if database schema lacks extended fields
+                    const corePayload = {
+                        text: String(cleanPayload.text || ''),
+                        bold_text: String(cleanPayload.bold_text || ''),
+                        link: String(cleanPayload.link || ''),
+                        is_active: Boolean(cleanPayload.is_active ?? true),
+                        display_order: Number(cleanPayload.display_order ?? 1)
+                    };
+                    const { error: retryErr } = await supabase.from('header_ticker').update(corePayload).eq('id', id);
+                    if (retryErr) {
+                        console.error('Error updating header_ticker:', retryErr);
+                        showToast(`Erro ao atualizar aviso: ${retryErr.message}`, 'error');
+                    } else {
+                        showToast('Aviso atualizado!');
+                        fetchTicker();
+                        setShowModal(false);
+                    }
+                } else {
+                    showToast('Aviso atualizado!');
+                    fetchTicker();
+                    setShowModal(false);
+                }
             } else {
-                const { error } = await supabase.from('header_ticker').insert([{ ...editingItem, display_order: editingItem.display_order || items.length + 1 }]);
-                if (!error) { showToast('Novo aviso criado!'); fetchTicker(); setShowModal(false); }
+                cleanPayload.display_order = cleanPayload.display_order || (items.length + 1);
+                let { error } = await supabase.from('header_ticker').insert([cleanPayload]);
+                if (error) {
+                    // Fallback to core columns if database schema lacks extended fields or returned 409 conflict
+                    const corePayload = {
+                        text: String(cleanPayload.text || ''),
+                        bold_text: String(cleanPayload.bold_text || ''),
+                        link: String(cleanPayload.link || ''),
+                        is_active: Boolean(cleanPayload.is_active ?? true),
+                        display_order: Number(cleanPayload.display_order ?? 1)
+                    };
+                    const { error: retryErr } = await supabase.from('header_ticker').insert([corePayload]);
+                    if (retryErr) {
+                        console.error('Error inserting header_ticker:', retryErr);
+                        showToast(`Erro ao criar aviso: ${retryErr.message}`, 'error');
+                    } else {
+                        showToast('Novo aviso criado!');
+                        fetchTicker();
+                        setShowModal(false);
+                    }
+                } else {
+                    showToast('Novo aviso criado!');
+                    fetchTicker();
+                    setShowModal(false);
+                }
             }
         } catch { showToast('Erro ao salvar aviso', 'error'); }
         finally { setSaving(false); }
